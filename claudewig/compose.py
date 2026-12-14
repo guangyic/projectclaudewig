@@ -1,0 +1,472 @@
+"""Compose a movement: form -> phrases -> harmony -> notes, with a theory critic choosing between drafts."""
+from __future__ import annotations
+import bisect
+import copy
+from dataclasses import dataclass, field
+import math
+import random
+import numpy as np
+import torch
+from . import theory as T
+from .analysis import note_stats
+from .corpus import Bar, Chord, Note, Phrase, Score, TPQ, load_all
+from .model import Transformer, device
+from .norms import measure, oddness, surface, textures
+from .planner import PlanChord, Planner, describe
+from .tokens import (BAR_ID, ID, NPH, RATES, V, VOCAB, bar_header, chord_tokens, encode, note_tokens)
+
+
+# ---------------------------------------------------------------- form
+@dataclass
+class Spec:
+    """One phrase of the form. `copy` restates an earlier phrase; `opening` reuses only its first bars."""
+    name: str
+    bars: int = 4
+    key: tuple[int, int] = (0, 0)            # semitones above home tonic, mode
+    cad: str = "PAC"
+    to: tuple[int, int] | None = None        # destination key, relative to home
+    busy: float = 3                          # attacks per quarter note, both hands added
+    dyn: tuple[int, int] = (0, 0)            # velocity offset at start and end
+    copy: str | None = None
+    shift: int = 0
+    opening: str | None = None
+    theme: str | None = None                 # phrase kept in view as motivic material
+    tonic_start: bool = True
+    section: str = ""
+
+
+def sonata(mode, d=1.0):
+    h = (0, mode)
+    S = (7, 0) if mode == 0 else (3, 0)
+    down = -7 if mode == 0 else -3
+    dev = (9, 1) if mode == 0 else (5, 1)
+    dv2 = (2, 1) if mode == 0 else (8, 0)
+    return [
+        Spec("P1", 4, h, "HC", busy=2.8 * d, dyn=(-8, -4), section="Exposition: first theme"),
+        Spec("P2", 4, h, "PAC", busy=3 * d, dyn=(-4, 4), opening="P1"),
+        Spec("TR", 8, h, "HC", to=S, busy=4.6 * d, dyn=(4, 12), theme="P1", section="Transition"),
+        Spec("S1", 4, S, "HC", busy=3 * d, dyn=(-12, -8), section="Second theme"),
+        Spec("S2", 4, S, "PAC", busy=3 * d, dyn=(-10, -2), opening="S1"),
+        Spec("S3", 8, S, "PAC", busy=5 * d, dyn=(-2, 10), theme="S1"),
+        Spec("CL", 4, S, "PAC", busy=5 * d, dyn=(10, 4), section="Closing theme"),
+        Spec("D1", 4, dev, "HC", copy="P1", shift=dev[0] if dev[0] < 7 else dev[0] - 12, dyn=(-12, -8), section="Development"),
+        Spec("D2", 8, dev, "HC", to=dv2, busy=4.6 * d, dyn=(-6, 8), theme="P1", tonic_start=False),
+        Spec("D3", 8, dv2, "HC", to=h, busy=5.5 * d, dyn=(4, 14), theme="P1", tonic_start=False),
+        Spec("R1", 4, h, copy="P1", dyn=(-2, 0), section="Recapitulation: first theme"),
+        Spec("R2", 4, h, copy="P2", dyn=(0, 6)),
+        Spec("RT", 8, h, "HC", busy=4.8 * d, dyn=(4, 10), theme="TR", section="Transition, now staying home"),
+        Spec("RS1", 4, h, copy="S1", shift=down, dyn=(-12, -8), section="Second theme in the home key"),
+        Spec("RS2", 4, h, copy="S2", shift=down, dyn=(-10, -2)),
+        Spec("RS3", 8, h, copy="S3", shift=down, dyn=(-2, 10)),
+        Spec("CODA", 8, h, "PAC", busy=5.5 * d, dyn=(8, 14), theme="P1", section="Coda"),
+    ]
+
+
+def adagio(mode, d=1.0):
+    h = (0, mode)
+    B = (9, 1) if mode == 0 else (3, 0)
+    return [
+        Spec("A1", 4, h, "HC", busy=3.2 * d, dyn=(-12, -8), section="Song"),
+        Spec("A2", 4, h, "PAC", busy=3.4 * d, dyn=(-8, -10), opening="A1"),
+        Spec("B1", 4, B, "HC", busy=5 * d, dyn=(-6, 2), section="Middle section"),
+        Spec("B2", 4, B, "PAC", busy=5.5 * d, dyn=(2, 8), opening="B1"),
+        Spec("B3", 4, B, "HC", to=h, busy=4.5 * d, dyn=(4, -8), theme="B1", tonic_start=False),
+        Spec("A3", 4, h, copy="A1", dyn=(-12, -6), section="Song returns"),
+        Spec("A4", 4, h, copy="A2", dyn=(-6, -4)),
+        Spec("CODA", 4, h, "PAC", busy=3.2 * d, dyn=(-8, -18), theme="A1", section="Coda"),
+    ]
+
+
+def minuet(mode, d=1.0):
+    h = (0, mode)
+    S = (7, 0) if mode == 0 else (3, 0)
+    Tr = (5, 0) if mode == 0 else (0, 0)
+    return [
+        Spec("A1", 8, h, "PAC", to=S, busy=2.5 * d, dyn=(-6, 2), section="Minuet"),
+        Spec("B1", 8, S, "HC", to=h, busy=2.8 * d, dyn=(-8, 4), theme="A1", tonic_start=False),
+        Spec("A2", 8, h, "PAC", busy=2.7 * d, dyn=(2, 8), opening="A1"),
+        Spec("T1", 8, Tr, "HC", busy=3.6 * d, dyn=(-14, -10), section="Trio"),
+        Spec("T2", 8, Tr, "PAC", busy=3.6 * d, dyn=(-10, -6), opening="T1"),
+        Spec("A3", 8, h, copy="A1", dyn=(-6, 2), section="Minuet returns"),
+        Spec("B2", 8, S, copy="B1", dyn=(-8, 4)),
+        Spec("A4", 8, h, copy="A2", dyn=(2, 10)),
+    ]
+
+
+FORMS = {"sonata": (sonata, "4/4", 132), "adagio": (adagio, "3/4", 50), "minuet": (minuet, "3/4", 126)}
+
+
+# ---------------------------------------------------------------- material
+@dataclass
+class PhraseOut:
+    spec: Spec
+    chords: list[list[Chord]]                # per bar, onsets relative to the bar
+    notes: list[list[Note]]
+    rates: list[tuple[int, int]]             # activity bucket of each hand, per bar
+    cad: str
+    roman: str = ""
+    critic: dict = field(default_factory=dict)
+
+
+def transpose_phrase(p: PhraseOut, k: int, home: int, to_mode: int) -> PhraseOut:
+    """Restate a phrase k semitones away, recasting major material in minor (or back) if needed."""
+    q = copy.deepcopy(p)
+    src = p.spec.key
+    new_tonic = (home + src[0] + k) % 12
+    conv = {}
+    if src[1] == 0 and to_mode == 1:
+        conv = {4: 3, 9: 8}                  # keep the leading tone
+    elif src[1] == 1 and to_mode == 0:
+        conv = {3: 4, 8: 9, 10: 11}
+    top = max((n.pitch for b in p.notes for n in b), default=60) + k
+    low = min((n.pitch for b in p.notes for n in b), default=60) + k
+    k += -12 if top > 98 else 12 if low < 24 else 0
+    for b in q.notes:
+        for n in b:
+            n.pitch += k
+            d = (n.pitch - new_tonic) % 12
+            n.pitch += conv.get(d, d) - d
+    for b in q.chords:
+        for c in b:
+            mv = lambda pc: (pc + k) % 12
+            c.tonic, c.root, c.bass = mv(c.tonic), mv(c.root), mv(c.bass)
+            if conv and c.tonic == new_tonic and c.mode == src[1]:
+                pcs = []
+                for t in (c.root + i for i in T.CHORD_TYPES[c.ctype]):
+                    d = (t - new_tonic) % 12
+                    pcs.append((new_tonic + conv.get(d, d)) % 12)
+                d = (c.bass - new_tonic) % 12
+                c.bass, c.mode = (new_tonic + conv.get(d, d)) % 12, to_mode
+                shape = tuple((x - pcs[0]) % 12 for x in pcs)
+                hit = [t for t, s in T.CHORD_TYPES.items() if s == shape]
+                if hit:
+                    c.root, c.ctype = pcs[0], hit[0]
+    return q
+
+
+class Composer:
+    def __init__(self, notes_path, seed=0, dev=None, drafts=12, temp=0.95, theory=True):
+        self.dev = dev or device()
+        self.net = Transformer.load(notes_path, self.dev)
+        self.plan = Planner()
+        self.drafts, self.temp, self.theory = drafts, temp, theory
+        random.seed(seed)
+        np.random.seed(seed)
+        torch.manual_seed(seed)
+        self.textures, self.norms = textures(), measure()
+        self.typical = self._typical()
+        kinds = [t.split("_")[0] for t in VOCAB]
+        self.is_pitch = np.array([k == "PITCH" for k in kinds])
+        self.is_dur = np.array([k == "DUR" for k in kinds])
+        self.is_pos = np.array([k == "POS" for k in kinds])
+        self.pitch = np.array([int(t.split("_")[2]) if k == "PITCH" else -1 for t, k in zip(VOCAB, kinds)])
+        self.hand = np.array([int(t.split("_")[1]) if k == "PITCH" else -1 for t, k in zip(VOCAB, kinds)])
+        self.pos = np.array([int(t.split("_")[1]) if k == "POS" else -1 for t, k in zip(VOCAB, kinds)])
+        self.order = np.where(self.is_pitch, np.where(self.hand == 1, self.pitch, self.pitch + 200), -1)
+
+    @torch.no_grad()
+    def _typical(self):
+        """How surprising real Beethoven is to the model. Drafts should be about this surprising:
+        always choosing the likeliest music is how generators end up dull."""
+        keep = torch.tensor([t.split("_")[0] in ("PITCH", "DUR", "POS", "BAR") for t in VOCAB], device=self.dev)
+        out = []
+        for s in load_all(["beethoven_piano_sonatas"])[::5]:
+            t, bars = encode(s)
+            a = bars[len(bars) // 3]
+            x = torch.tensor([t[:2] + t[a:a + 700]], device=self.dev)
+            lp = self.net(x[:, :-1]).float().log_softmax(-1).gather(2, x[:, 1:, None])[0, 300:, 0]
+            out.append(lp[keep[x[0, 301:]]].mean().item())
+        return float(np.mean(out)), float(np.std(out))
+
+    def texture(self, bars, busy, cad):
+        """Borrow the rhythmic profile (not the notes) of a real phrase of this length and energy."""
+        m = f"{self.bar.num}/{self.bar.den}"
+        pool = [t for t in self.textures if len(t["rates"]) == bars]
+        same = [t for t in pool if t["meter"] == m or (m == "4/4" and t["meter"] == "2/2")]
+        pool = same if len(same) >= 12 else pool
+        cost = lambda t: abs(math.log(t["busy"] / busy)) + 0.15 * (t["cad"] != cad) + random.random() * 0.15
+        return [tuple(r) for r in random.choice(sorted(pool, key=cost)[:6])["rates"]]
+
+    # ---- token-level generation
+    def context(self, done: list[PhraseOut], theme: PhraseOut | None, budget=560):
+        """BOS + style + (theme the phrase should develop) + as much of the recent past as fits."""
+        def enc(p):
+            rows = []
+            for b in range(len(p.notes)):
+                rows.append(self.bar_tokens(p, b))
+            return rows
+        recent = [r for p in done for r in enc(p)]
+        th = [t for r in (enc(theme)[:4] if theme else []) for t in r]
+        out, size = [], len(th)
+        for r in reversed(recent):
+            if size + len(r) > budget:
+                break
+            out.insert(0, r)
+            size += len(r)
+        return [ID["BOS"], ID["COMP_beethoven"]] + th + [t for r in out for t in r]
+
+    def bar_tokens(self, p, b, header=None):
+        n = len(p.notes)
+        t = header or bar_header(self.bar, n - 1 - b, p.cad, p.rates[b])
+        ev = {}
+        for c in p.chords[b]:
+            ev.setdefault(c.on, [None, []])[0] = c
+        for x in p.notes[b]:
+            ev.setdefault(x.on, [None, []])[1].append(x)
+        for pos in sorted(ev):
+            c, ns = ev[pos]
+            t = t + [ID[f"POS_{pos}"]] + (chord_tokens(c) if c else [])
+            for x in sorted(ns, key=lambda n: (-n.hand, n.pitch)):
+                t = t + note_tokens(x)
+        return t
+
+    @torch.no_grad()
+    def draft(self, ctx, chords, rates, cad, given):
+        """Write n drafts of a phrase over fixed harmony. `given` bars are restated verbatim."""
+        N, bars, L = self.drafts, len(chords), self.bar.length
+        hist = list(ctx)
+        shell = PhraseOut(None, chords, [list(g) for g in given] + [[] for _ in range(bars - len(given))], rates, cad)
+        for b in range(len(given)):
+            hist += self.bar_tokens(shell, b)
+        st = [dict(bar=len(given) - 1, pos=-1, pend=[], q=[], notes=copy.deepcopy(shell.notes), last=None, cur=None, n=[0, 0],
+                   lohi=[None, None], chord=None, end=False, lp=0.0, k=0, order=-1, fresh=False) for _ in range(N)]
+
+        def next_bar(s):
+            s["bar"] += 1
+            if s["bar"] >= bars:
+                s["end"] = True
+                return
+            b = s["bar"]
+            s["q"] = bar_header(self.bar, bars - 1 - b, cad, rates[b])
+            s["pend"], s["pos"] = list(chords[b]), -1
+            if s["pend"] and s["pend"][0].on == 0:
+                push_chord(s)
+
+        def push_chord(s):
+            c = s["pend"].pop(0)
+            s["q"] += [ID[f"POS_{c.on}"]] + chord_tokens(c)
+            open_pos(s, c.on)
+            s["chord"], s["fresh"], s["must"] = c, True, False
+
+        def open_pos(s, p):
+            s["pos"], s["order"], s["n"], s["lohi"], s["fresh"], s["must"] = p, -1, [0, 0], [None, None], False, True
+
+        for s in st:
+            s["must"] = False
+            next_bar(s)
+        x = torch.tensor([hist] * N, device=self.dev)
+        caches = [[] for _ in self.net.blocks]
+        at = 0
+        room = self.net.c.ctx + 400                     # rotary positions extrapolate a little past training length
+        while not all(s["end"] for s in st) and at + x.shape[1] < room:
+            lo = self.net(x, caches, at)[:, -1].float()
+            at += x.shape[1]
+            need = [i for i, s in enumerate(st) if not s["end"] and not s["q"]]
+            nxt = [0] * N
+            if need:
+                raw = lo[need].cpu().numpy()
+                for r, i in zip(raw, need):
+                    nxt[i] = self.choose(r, st[i], L, push_chord, open_pos, next_bar, bars)
+            for i, s in enumerate(st):
+                if s["q"]:
+                    nxt[i] = s["q"].pop(0)
+                elif s["end"]:
+                    nxt[i] = ID["BAR"]
+            x = torch.tensor(nxt, device=self.dev)[:, None]
+        return [(s["notes"], s["lp"] / max(1, s["k"])) for s in st if s["end"]]
+
+    def choose(self, r, s, L, push_chord, open_pos, next_bar, bars):
+        """Sample one token under the grammar, steering pitch towards the planned harmony."""
+        mask = np.zeros(V, bool)
+        if s["cur"] is not None:
+            mask = self.is_dur
+        else:
+            mask = self.is_pitch & (self.order > s["order"])
+            for h in (0, 1):
+                if s["n"][h] >= 4:
+                    mask &= self.hand != h
+                if s["lohi"][h] is not None:            # what one hand can actually reach
+                    mask &= (self.hand != h) | (self.pitch - s["lohi"][h] <= 14)
+            if not s["must"]:
+                mask = mask | (self.is_pos & (self.pos > s["pos"]) & (self.pos < L))
+                mask[BAR_ID] = True
+        bias = np.zeros(V)
+        c = s["chord"]
+        if self.theory and c is not None and s["cur"] is None:
+            pc = self.pitch % 12
+            good = np.isin(pc, list(c.pcs))
+            ok = good | np.isin(pc, list(T.scale_pcs(c.tonic, c.mode)))
+            strong = s["pos"] % TPQ == 0
+            bias += self.is_pitch * np.where(good, 0.5 if strong else 0.2, np.where(ok, 0.0, -1.2))
+            if s["fresh"] and s["order"] < 0:
+                bias += self.is_pitch * (self.hand == 1) * (pc == c.bass) * 1.8
+            if s["bar"] == bars - 1 and not s["pend"] and s["pos"] >= c.on:
+                bias[BAR_ID] += 0.7                      # phrases breathe after the cadence
+        z = np.where(mask, (r + bias) / self.temp, -1e9)
+        p = np.exp(z - z.max())
+        p /= p.sum()
+        o = np.argsort(-p)
+        cut = np.searchsorted(np.cumsum(p[o]), 0.95) + 1
+        keep = o[:cut]
+        t = int(np.random.choice(keep, p=p[keep] / p[keep].sum()))
+        lr = r - r.max()
+        s["lp"] += float(lr[t] - np.log(np.exp(lr).sum()))
+        s["k"] += 1
+        if self.is_dur[t]:
+            h, pit = s["cur"]
+            s["notes"][s["bar"]].append(Note(s["pos"], int(VOCAB[t].split("_")[1]), pit, h))
+            s["cur"], s["must"] = None, False
+        elif self.is_pitch[t]:
+            h, pit = int(self.hand[t]), int(self.pitch[t])
+            s["cur"], s["order"] = (h, pit), int(self.order[t])
+            s["n"][h] += 1
+            if s["lohi"][h] is None:
+                s["lohi"][h] = pit
+        elif self.is_pos[t]:
+            p_ = int(self.pos[t])
+            if s["pend"] and s["pend"][0].on <= p_:
+                push_chord(s)
+                return s["q"].pop(0)
+            open_pos(s, p_)
+        elif t == BAR_ID:
+            if s["pend"]:
+                push_chord(s)
+            else:
+                next_bar(s)
+                if s["end"]:
+                    return t
+            return s["q"].pop(0)
+        return t
+
+    # ---- judgement
+    def judge(self, notes, chords, cad, lp, tonic, mode):
+        """Score a draft on the model's own confidence plus how it behaves against Beethoven's norms."""
+        s = to_score([PhraseOut(None, chords, notes, [], cad)], self.bar, (tonic, mode))
+        if len(s.notes) < 2 * len(notes):
+            return -99, {}
+        m = note_stats(s)
+        g = lambda k, d: m.get(k, d)
+        pen = {
+            "strong-beat harmony": 5 * max(0, 0.90 - g("chord_tone_strong", .9)),
+            "bass follows plan": 2 * max(0, 0.85 - g("bass_matches", .85)),
+            "unresolved dissonance": 1.5 * max(0, 0.80 - g("dissonance_resolved_by_step", .8)),
+            "parallel 5ths/8ves": 2 * max(0, g("parallel_5_8", 0) - 0.08),
+            "leaps over an octave": 4 * max(0, g("melodic_leap_gt8ve", 0) - 0.03),
+        }
+        mu, sd = self.typical
+        pen["too predictable"] = 1.2 * max(0, (lp - mu) / sd - 1)
+        pen["too erratic"] = 0.8 * max(0, (mu - lp) / sd - 1)
+        st = [b.on for b in s.bars]
+        bl = [[] for _ in st]
+        for n in s.notes:
+            bl[bisect.bisect_right(st, n.on) - 1].append(n)
+        pen |= {k: 0.35 * v for k, v in oddness(surface(bl), self.norms).items()}
+        rh = [n.pitch for n in s.notes if n.hand == 0]
+        lh = [n.pitch for n in s.notes if n.hand == 1]
+        empty = sum(not any(n.hand == h for n in b) for b in notes for h in (0, 1)) / (2 * len(notes))
+        pen["silent hands"] = 1.5 * empty
+        if rh and lh:
+            pen["hands collide"] = 0.15 * max(0, 8 - (np.mean(rh) - np.mean(lh)))
+            pen["register"] = 0.05 * (max(0, max(rh) - 92) + max(0, 28 - min(lh)))
+        bonus = 0.0
+        fin = chords[-1][-1] if chords[-1] else None
+        if fin and cad in ("PAC", "IAC", "HC"):
+            last = [n for n in notes[-1] if n.on == fin.on]
+            top = max((n.pitch for n in last if n.hand == 0), default=None)
+            bass = min((n.pitch for n in last), default=None)
+            if bass is not None and bass % 12 == fin.bass:
+                bonus += 0.5
+            if top is not None and (top % 12 == fin.root if cad == "PAC" else top % 12 in fin.pcs):
+                bonus += 0.5
+        return bonus - sum(pen.values()), {**{k: round(float(v), 3) for k, v in pen.items() if v > 0.001}, "cadence": bonus, "logprob": round(lp, 3)}
+
+    def close(self, p, tonic, mode):
+        """End the movement: everything after the final cadence chord becomes one held tonic."""
+        fin = p.chords[-1][-1]
+        fin.root, fin.bass, fin.ctype = tonic, tonic, "m" if mode == T.MINOR else "M"
+        tops = [n.pitch for b in p.notes[-2:] for n in b if n.hand == 0 and (b is not p.notes[-1] or n.on <= fin.on)]
+        keep = [n for n in p.notes[-1] if n.on < fin.on]
+        for n in keep:
+            n.dur = min(n.dur, fin.on - n.on)
+        p.notes[-1] = keep + _closing_chord(tonic, mode, tops[-1] if tops else 72, fin.on, self.bar.length - fin.on)
+
+    # ---- the whole movement
+    def compose(self, form="sonata", tonic=0, mode=1, meter=None, energy=1.0, verbose=True, name="untitled"):
+        build, default_meter, _ = FORMS[form]
+        num, den = map(int, (meter or default_meter).split("/"))
+        self.bar = Bar(0, num * 4 * TPQ // den, num, den)
+        done: list[PhraseOut] = []
+        by = {}
+        specs = build(mode, energy)
+        for sp in specs:
+            k_tonic = (tonic + sp.key[0]) % 12
+            if sp.copy:
+                out = transpose_phrase(by[sp.copy], sp.shift, tonic, sp.key[1])
+                out.spec = copy.copy(sp)
+                out.critic = {"restates": sp.copy}
+                out.roman = " | ".join(" ".join(c.name for c in b) for b in out.chords)
+            else:
+                to = sp.to or sp.key
+                rel_to = ((to[0] - sp.key[0]) % 12, to[1])
+                seed = given = None
+                if sp.opening:
+                    src = by[sp.opening]
+                    keep = 2 if sp.bars >= 4 else 1
+                    given = copy.deepcopy(src.notes[:keep])
+                    seed = [c for c in src.plan if c.bar < keep]
+                for attempt in range(3):
+                    pl = self.plan.phrase(sp.key[1], f"{num}/{den}", sp.bars, sp.cad, rel_to, sp.tonic_start, seed_chords=seed)
+                    chords = [[] for _ in range(sp.bars)]
+                    for c in pl:
+                        t = (k_tonic + c.key[0]) % 12
+                        chords[c.bar].append(Chord(c.pos, t, c.key[1], (t + c.chord[0]) % 12, c.chord[1], (t + c.chord[2]) % 12))
+                    dn = self.texture(sp.bars, sp.busy, sp.cad)
+                    if given:                            # an answering phrase keeps its partner's texture
+                        dn[:-1] = by[sp.opening].rates[: len(dn) - 1]
+                    th = by.get(sp.theme)
+                    ds = []
+                    reused = any(x.copy == sp.name or x.opening == sp.name for x in specs)
+                    for _ in range(3 if reused else 1):         # themes are heard again, so try harder
+                        ds += self.draft(self.context(done, th), chords, dn, sp.cad, given or [])
+                    ranked = sorted(((*self.judge(n, chords, sp.cad, lp, k_tonic, sp.key[1]), n) for n, lp in ds), key=lambda x: -x[0])
+                    if ranked and ranked[0][0] > -50:
+                        break
+                else:
+                    raise RuntimeError(f"could not write {sp.name}")
+                sc, why, best = ranked[0]
+                out = PhraseOut(sp, chords, best, dn, sp.cad, describe(pl), {"score": round(float(sc), 2), "of": len(ranked), **why})
+                out.plan = pl
+            done.append(out)
+            by[sp.name] = out
+            if verbose:
+                print(f"{sp.name:5s} {T.key_name(k_tonic, sp.key[1]):9s} {sp.bars}b {out.cad:4s} {out.roman}\n      {out.critic}", flush=True)
+        self.close(done[-1], tonic, mode)
+        s = to_score(done, self.bar, (tonic, mode))
+        s.name = name
+        return s, done
+
+
+def _closing_chord(tonic, mode, top, at, length):
+    """Full tonic chord: octave in the left hand, triad under the melody's last note in the right."""
+    third = 3 if mode == T.MINOR else 4
+    top = min(range(60, 85), key=lambda p: (p % 12 != tonic, abs(p - top)))
+    low = min(range(28, 46), key=lambda p: (p % 12 != tonic, abs(p - 38)))
+    rh = [top, top - 5, top - 12 + third, top - 12]
+    return [Note(at, length, p, 0) for p in rh] + [Note(at, length, p, 1) for p in (low, low + 12)]
+
+
+def to_score(ph: list[PhraseOut], bar: Bar, home) -> Score:
+    bars, notes, chords, phrases, t = [], [], [], [], 0
+    for p in ph:
+        a = t
+        end = t
+        for b in range(len(p.notes)):
+            bars.append(Bar(t, bar.length, bar.num, bar.den))
+            for c in p.chords[b]:
+                chords.append(Chord(t + c.on, c.tonic, c.mode, c.root, c.ctype, c.bass))
+                end = t + c.on
+            notes += [Note(t + n.on, n.dur, n.pitch, n.hand) for n in p.notes[b]]
+            t += bar.length
+        phrases.append(Phrase(a, end, p.cad))
+    notes.sort(key=lambda n: (n.on, n.pitch))
+    return Score("", "claudewig", home, bars, notes, chords, phrases)

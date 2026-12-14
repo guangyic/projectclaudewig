@@ -1,0 +1,1 @@
+{"step": 5000, "targets": ["velocity", "timing", "articulation", "tempo", "pedal"], "val": [0.2812, 0.2639, 0.3042, 0.4226, 0.5292], "baseline": [0.4474, 0.2924, 0.5393, 0.582, 0.6923], "correlation": {"vel": 0.646, "dev": 0.315, "art": 0.712, "tempo": 0.64}}
