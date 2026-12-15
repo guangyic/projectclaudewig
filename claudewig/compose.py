@@ -34,6 +34,8 @@ class Spec:
     theme: str | None = None                 # phrase kept in view as motivic material
     tonic_start: bool = True
     section: str = ""
+    vary: str | None = None                  # a variation: keep this phrase's harmony, write new notes over it
+    tempo: float = 1.0                       # tempo relative to the movement's (a Più allegro or Presto coda)
 
 
 def sonata(mode, d=1.0):
@@ -419,6 +421,19 @@ class Composer:
             n.dur = min(n.dur, fin.on - n.on)
         p.notes[-1] = keep + _closing_chord(tonic, mode, tops[-1] if tops else 72, fin.on, self.bar.length - fin.on)
 
+    def close_dim7(self, p, root):
+        """Hold a quiet diminished seventh on `root` (the leading tone of the key that comes next)."""
+        fin = p.chords[-1][-1]
+        fin.tonic, fin.mode, fin.root, fin.bass, fin.ctype = (root + 1) % 12, T.MINOR, root, root, "o7"
+        tops = [n.pitch for b in p.notes[-2:] for n in b if n.hand == 0]
+        keep = [n for n in p.notes[-1] if n.on < fin.on]
+        for n in keep:
+            n.dur = min(n.dur, fin.on - n.on)
+        top = min(range(60, 85), key=lambda x: (x % 12 != (root + 9) % 12, abs(x - (tops[-1] if tops else 72))))
+        low = min(range(28, 46), key=lambda x: (x % 12 != root, abs(x - 38)))
+        L = self.bar.length - fin.on
+        p.notes[-1] = keep + [Note(fin.on, L, x, 0) for x in (top, top - 3, top - 6, top - 9)] + [Note(fin.on, L, x, 1) for x in (low, low + 12)]
+
     # ---- the whole movement, one phrase at a time so it can be paused and resumed
     @staticmethod
     def start(form="sonata", tonic=0, mode=1, meter=None, energy=1.0, name="untitled"):
@@ -470,23 +485,30 @@ class Composer:
             given = copy.deepcopy(src.notes[:keep])
             seed = [c for c in src.plan if c.bar < keep]
         reused = any(x.copy == sp.name or x.opening == sp.name for x in specs)
+        ref = None
+        if sp.vary:                              # same chords as the theme, recast in this phrase's key and mode
+            src = by[sp.vary]
+            ref = transpose_phrase(src, (sp.key[0] - src.spec.key[0]) % 12, (k_tonic - sp.key[0]) % 12, sp.key[1])
         best = None
         for _ in range(tries or (1 if self.drafts == 1 else 4 if reused else 3)):   # fresh harmony if the phrase disappoints
             t0 = time.time()
-            pl = self.plan.phrase(sp.key[1], f"{num}/{den}", sp.bars, sp.cad, rel_to, sp.tonic_start,
-                                  style=f"beethoven_{self.period}", seed_chords=seed)
+            if ref:
+                pl, chords = getattr(ref, "plan", None) or [], copy.deepcopy(ref.chords)
+            else:
+                pl = self.plan.phrase(sp.key[1], f"{num}/{den}", sp.bars, sp.cad, rel_to, sp.tonic_start,
+                                      style=f"beethoven_{self.period}", seed_chords=seed)
+                chords = [[] for _ in range(sp.bars)]
+                for c in pl:
+                    t = (k_tonic + c.key[0]) % 12
+                    chords[c.bar].append(Chord(c.pos, t, c.key[1], (t + c.chord[0]) % 12, c.chord[1], (t + c.chord[2]) % 12))
             self.timing["plan"] += time.time() - t0
-            chords = [[] for _ in range(sp.bars)]
-            for c in pl:
-                t = (k_tonic + c.key[0]) % 12
-                chords[c.bar].append(Chord(c.pos, t, c.key[1], (t + c.chord[0]) % 12, c.chord[1], (t + c.chord[2]) % 12))
             dn = self.texture(sp.bars, sp.busy, sp.cad)
             if given:                            # an answering phrase keeps its partner's texture
                 dn[:-1] = by[sp.opening].rates[: len(dn) - 1]
             ds = []
             t0 = time.time()
             for _ in range(2 if reused and self.drafts > 1 else 1):
-                ds += self.draft(self.context(done, by.get(sp.theme)), chords, dn, sp.cad, given or [])
+                ds += self.draft(self.context(done, by.get(sp.theme or sp.vary)), chords, dn, sp.cad, given or [])
             t1 = time.time()
             self.timing["draft"] += t1 - t0
             for n, lp in ds:
@@ -499,13 +521,17 @@ class Composer:
         if best is None:
             raise RuntimeError(f"could not write {sp.name}")
         sc, why, n, chords, dn, pl = best
-        out = PhraseOut(sp, chords, n, dn, sp.cad, describe(pl), {"score": round(float(sc), 2), **why})
+        roman = " | ".join(" ".join(c.name for c in b) for b in chords) if ref else describe(pl)
+        out = PhraseOut(sp, chords, n, dn, sp.cad, roman, {"score": round(float(sc), 2), **why} | ({"varies": sp.vary} if ref else {}))
         out.plan = pl
         return out
 
     def finish(self, state):
         done = state["done"]
-        self.close(done[-1], state["tonic"], state["mode"])
+        if state.get("attacca") is not None:     # end on a diminished seventh that leads into the next movement
+            self.close_dim7(done[-1], state["attacca"])
+        else:
+            self.close(done[-1], state["tonic"], state["mode"])
         s = to_score(done, self.bar, (state["tonic"], state["mode"]))
         s.name = state["name"]
         return s, done

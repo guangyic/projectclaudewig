@@ -1,11 +1,4 @@
 {
-  "functions": {
-    "api/compose.py": {
-      "maxDuration": 300,
-      "memory": 2048,
-      "includeFiles": "{claudewig,assets}/**"
-    }
-  },
   "headers": [
     {
       "source": "/piano/(.*)",

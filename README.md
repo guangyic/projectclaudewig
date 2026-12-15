@@ -111,9 +111,10 @@ to numpy (`npmodel.py`, checked against PyTorch to 0.00002), so the server needs
 
 * **Compose** opens a movement written ahead of time for that period, movement and key: 216 in all, eight drafts a
   phrase (`scripts/library.py`).
-* **Write a brand-new one** composes live. Each request writes one phrase (two versions at once, the critic keeps the
-  better) and hands the work in progress back to the browser, so no request runs for long. On Vercel's free CPUs a
-  movement takes five to fifteen minutes.
+* Live composing is switched off on the public site for now: on Vercel's free CPUs a movement took five to fifteen
+  minutes. The stateless service is still here (`web/api/compose.py`: each request writes one phrase and hands the work
+  in progress back to the browser) and runs locally with `scripts/serve_local.py`; it is left out of the deploy by
+  `web/.vercelignore`.
 * The browser plays it on the Salamander samples (4 velocity layers, 30 notes, AAC) with dampers and pedal.
 
 ```bash

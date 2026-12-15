@@ -45,7 +45,7 @@ async function api(body, tries = 3) {
   throw new Error("The composer did not answer.");
 }
 
-function busy(on) { $("compose").disabled = on; $("fresh").disabled = on; }
+function busy(on) { $("compose").disabled = on; }
 
 // A movement written ahead of time, at full quality, for every period, movement and key.
 async function openPiece() {
@@ -54,16 +54,17 @@ async function openPiece() {
   busy(true);
   try {
     const r = await fetch(`library/${period}-${movement}-${tonic}-${val("mode")}.json`);
-    if (!r.ok) return compose();
+    if (!r.ok) throw new Error("missing");
     piece = await r.json();
     $("work").hidden = false; $("progress").hidden = false; $("phrase-log").innerHTML = "";
     $("bar-fill").style.width = "100%";
     $("work-sub").textContent = `${period[0].toUpperCase() + period.slice(1)} period · movement ${movement}`;
-    $("progress-text").textContent = "Composed ahead of time by Claudewig, with eight drafts of each phrase. For one nobody has heard yet, choose “Write a brand-new one instead” under the Compose button.";
+    $("progress-text").textContent = "Composed ahead of time by Claudewig, with eight drafts of each phrase.";
     show(piece);
     $("work").scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (e) {
-    return compose();
+    $("work").hidden = false; $("progress").hidden = false;
+    $("progress-text").textContent = "That movement isn't available yet. Please try another key.";
   } finally {
     busy(false);
   }
@@ -214,7 +215,6 @@ async function showcase() {
   presets = await (await fetch("presets.json")).json();
   document.querySelectorAll("input[type=radio]").forEach(r => r.addEventListener("change", update));
   $("compose").onclick = openPiece;
-  $("fresh").onclick = compose;
   $("play").onclick = togglePlay;
   update();
   showcase();
