@@ -29,6 +29,7 @@ But nine years on, I can ask it more precisely:
 ---
 
 ## 2017 vs 2026: nine years in one table
+
 | | Ludwig (2017) | Claudewig (2026) |
 |---|---|---|
 | **Language** | Python 2.7.14 | Python 3.13 |
