@@ -180,7 +180,10 @@ footer p { max-width: 720px; margin-left: auto; margin-right: auto; }
 
 @media (max-width: 720px) {
   .hero .masthead { padding-top: 56px; padding-bottom: 44px; }
-  .stats { grid-template-columns: repeat(3, max-content); gap: 16px 22px; }
+  .stats { grid-template-columns: repeat(3, 1fr); gap: 0 12px; }
+  .stats div { padding-left: 10px; }
+  .stats dt { font-size: 28px; }
+  .stats dd { font-size: 10.5px; letter-spacing: .05em; }
   .section-head .numeral { font-size: 44px; min-width: 48px; }
   .section-head h2 { font-size: 26px; }
   .sonata { padding: 24px; }
