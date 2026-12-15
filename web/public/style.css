@@ -165,7 +165,7 @@ button.primary:hover:not(:disabled), a.primary:hover { transform: translateY(-1p
 
 /* how it works */
 .how { counter-reset: step; }
-.steps { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; margin: 0; }
+.steps { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin: 0; }
 .steps li { counter-increment: step; margin: 0; padding: 18px 16px 16px; border: 1px solid var(--line); border-radius: 12px;
   background: linear-gradient(180deg, #fff, var(--card)); font: 14px/1.5 var(--sans); color: #3b342c; position: relative; }
 .steps li::before { content: counter(step); display: block; font: italic 34px/1 var(--serif); color: var(--accent); margin-bottom: 8px; }
@@ -180,7 +180,7 @@ footer p { max-width: 720px; margin-left: auto; margin-right: auto; }
 
 @media (max-width: 720px) {
   .hero .masthead { padding-top: 56px; padding-bottom: 44px; }
-  .stats { grid-template-columns: repeat(2, max-content); gap: 16px 28px; }
+  .stats { grid-template-columns: repeat(3, max-content); gap: 16px 22px; }
   .section-head .numeral { font-size: 44px; min-width: 48px; }
   .section-head h2 { font-size: 26px; }
   .sonata { padding: 24px; }

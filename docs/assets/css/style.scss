@@ -1,0 +1,9 @@
+---
+---
+
+@import "{{ site.theme }}";
+
+section table { display: block; overflow-x: auto; }
+section img { max-width: 100%; height: auto; }
+blockquote { border-left-color: #8a2c1c; color: #333; }
+details summary { cursor: pointer; font-weight: bold; margin: 12px 0; }

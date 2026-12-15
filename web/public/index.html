@@ -16,9 +16,8 @@
       <a href="https://github.com/guangyic/projectclaudewig">Code</a>
       <a href="https://guangyic.github.io/">Guang Yi on GitHub</a></nav></div>
   <h1>New music in the style of <em>Beethoven's</em> piano sonatas</h1>
-  <p class="lede">Choose a period, a movement and a key. A model trained on all 32 sonatas plans the harmony, writes the notes
-    phrase by phrase and judges its own drafts against Beethoven's habits. A second model, trained on recordings
-    by real pianists, decides how to play it.</p>
+  <p class="lede">Pick a period, a movement and a key. Models trained on all 32 sonatas plan the harmony, write each phrase,
+    keep the best of eight drafts, and play it the way a pianist would.</p>
   <nav class="hero-nav">
     <a href="#compose-card" class="primary">Compose a movement</a>
     <a href="#sonata" class="ghost light">Hear the 25-minute sonata</a>
@@ -27,7 +26,6 @@
     <div><dt>32</dt><dd>sonatas learned</dd></div>
     <div><dt>216</dt><dd>movements written</dd></div>
     <div><dt>24</dt><dd>keys</dd></div>
-    <div><dt>3</dt><dd>periods of style</dd></div>
   </dl>
   </div>
 </header>
@@ -77,8 +75,7 @@
       <button id="compose" class="primary">Compose</button>
       <p id="summary" class="summary"></p>
     </div>
-    <p class="fine"><b>Compose</b> opens the movement Claudewig wrote ahead of time for that period, movement and key:
-      216 in all, each phrase chosen from eight drafts by the critic.</p>
+    <p class="fine">Each of the 216 movements was composed in advance, so it opens instantly.</p>
   </section>
 
   <section id="work" class="card work" hidden aria-live="polite">
@@ -107,15 +104,12 @@
     </details>
   </section>
 
-  <div class="section-head" id="sonata"><span class="numeral">II</span><div><h2>A whole sonata</h2>
-    <p>Twenty-five minutes, three movements, after the <i>Appassionata</i>.</p></div></div>
+  <div class="section-head" id="sonata"><span class="numeral">II</span><div><h2>A whole sonata</h2></div></div>
   <section class="card sonata">
-    <p class="eyebrow gold">Featured recording</p>
     <h3 class="sonata-title">Sonata in C minor</h3>
-    <p class="sonata-sub">after Beethoven's Op. 57 · composed by Claudewig · Salamander Grand Piano</p>
-    <p>The library's movements last up to five minutes. To try the long form, Claudewig was given the plan of Beethoven's
-      <i>Appassionata</i>, moved to C minor, and wrote every note: three movements, about 25 minutes. The second runs
-      straight into the third.</p>
+    <p class="sonata-sub">after Beethoven's Op. 57 · composed by Claudewig · sampled Yamaha grand · 25 minutes</p>
+    <p>Library movements last up to five minutes. For the long form, Claudewig was given the plan of Beethoven's
+      <i>Appassionata</i>, moved to C minor, and wrote every note. The second movement runs straight into the third.</p>
     <div class="movements">
       <figure><figcaption>I. Allegro assai <span class="fine">9:43</span></figcaption>
         <audio controls preload="none" src="audio/sonata/1_allegro.m4a"></audio></figure>
@@ -135,16 +129,11 @@
     <p>Five steps, each learned from Beethoven's scores or from pianists playing them.</p></div></div>
   <section class="card how">
     <ol class="steps">
-      <li><b>Form.</b> A movement is laid out as phrases with keys and cadences: exposition, development and
-        recapitulation for a first movement, a song form for the slow movement, minuet or scherzo and trio for the third.</li>
-      <li><b>Harmony.</b> A small transformer, trained on chord progressions that music theorists labelled by hand, plans each
-        phrase's chords. A plan is only accepted if it ends on the cadence and in the key the form asks for.</li>
-      <li><b>Notes.</b> A 14-million-parameter transformer writes eight drafts of each phrase over that harmony. It is
-        one model, told which period it is writing in.</li>
-      <li><b>Critic.</b> Each draft is measured against the habits of real phrases from the same period (steps and leaps,
-        repetition, voicing, spacing) and the best one is kept. Dull is penalised as much as chaotic.</li>
-      <li><b>Performance.</b> A recurrent network trained on 655 recorded performances adds rubato, dynamics, voicing and
-        pedalling, and a sampled Yamaha C5 grand plays it.</li>
+      <li><b>Form.</b> Lays out the phrases, keys and cadences: sonata form, song form, or minuet and trio.</li>
+      <li><b>Harmony.</b> A transformer trained on chords labelled by music theorists plans each phrase's progression.</li>
+      <li><b>Notes.</b> A 14-million-parameter transformer writes eight drafts of each phrase over that harmony.</li>
+      <li><b>Critic.</b> Keeps the draft closest to Beethoven's habits, penalising dull as much as chaotic.</li>
+      <li><b>Performance.</b> A network trained on 655 recordings adds rubato, dynamics and pedal; a sampled Yamaha grand plays it.</li>
     </ol>
     <div class="origin"><p>It began in 2017 as <a href="https://guangyic.github.io/projectludwig/">Project Ludwig</a>, a data science capstone.
       Here is what that network made, played on the same piano:</p>
@@ -152,8 +141,6 @@
       <figcaption>Ludwig, 2017</figcaption>
       <audio controls preload="none" src="audio/ludwig2017.m4a"></audio>
     </figure></div>
-    <p class="fine">More: <a href="https://guangyic.github.io/projectclaudewig/">the write-up</a> ·
-      <a href="https://github.com/guangyic/projectclaudewig">the code</a></p>
   </section>
 
   <section class="card listen">

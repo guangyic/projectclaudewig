@@ -1,21 +1,22 @@
 # Project Claudewig: Music Generation, Nine Years Later
 
+**Listen first:** [compose a movement](https://projectclaudewig.vercel.app) or hear the
+[25-minute sonata](grand_sonata/). The story of how I built it follows.
+
 ---
 
-## __Introduction__
-
+## Introduction
 In 2017 I finished the Data Science Immersive at General Assembly with a capstone called
 [Project Ludwig](https://guangyic.github.io/projectludwig/). With my background in neuroscience and classical music, I
 wanted to know whether a machine could learn to compose like the musical giants of the past. I trained a three-layer
 LSTM on Beethoven sonatas and called it Ludwig S.T. Meinung (the initials spell L.S.T.M., which I still think is funny).
 
-A lot has happened in machine learning since then. The model behind ChatGPT, Claude and most of the AI in the news is the
+The model behind ChatGPT, Claude and most of the AI in the news is the
 *transformer*, published the same year I wrote Ludwig. So I wanted to see what my capstone would look like if I built it
 again today.
 
 This time I didn't build it alone. I worked with Claude, Anthropic's AI model, which wrote the code and ran the training
-on my laptop while I set the direction. Hence the name: **Claude** + Lud**wig**. Sticking with the naming joke felt
-right.
+on my laptop while I set the direction. Hence the name: **Claude** + Lud**wig**.
 
 The question is the same one I asked in 2017:
 
@@ -27,28 +28,23 @@ But nine years on, I can ask it more precisely:
 
 ---
 
-## __2017 vs 2026: nine years in one table__
-
-Before getting into the music, here's how much the ground has moved under a project like this.
-
+## 2017 vs 2026: nine years in one table
 | | Ludwig (2017) | Claudewig (2026) |
 |---|---|---|
-| **Language** | Python 2.7.14 | Python 3.13 (Python 2 reached end of life in January 2020) |
+| **Language** | Python 2.7.14 | Python 3.13 |
 | **Deep learning library** | Keras 2.0.8 on TensorFlow 1.3.0 | PyTorch 2, plus a NumPy-only copy of each model for running them on a server |
-| **Network** | 3-layer LSTM, 128 units a layer, a few hundred thousand parameters | Transformers: a 14-million-parameter note model (8 layers, 6 attention heads), a harmony planner, a performance model and a chord labeller |
+| **Network** | 3-layer LSTM, 128 units a layer, a few hundred thousand parameters | Transformers: a 14M-parameter note model, plus harmony, performance and chord-labelling models |
 | **Memory** | 100 tokens of context | 1,024 musical events, with every one visible at once |
 | **Music library** | music21 4.1.0 | music21 9, mido, soundfile |
-| **Training data** | A handful of Beethoven MIDI files per run, no labels | All 32 sonatas, plus 740 scores with every chord, phrase and cadence labelled by music theorists, plus 655 recorded performances lined up note by note |
+| **Training data** | A handful of Beethoven MIDI files per run, no labels | All 32 sonatas, 740 theorist-labelled scores, 655 aligned performances |
 | **Hardware** | CPU only, on my Mac and a Windows PC: 4 to 60 seconds an epoch, 700 epochs | The GPU built into an Apple M4 Pro: a little over an hour to train all four networks |
 | **Music theory** | Random chord per bar | Learned from analysed scores: planned harmony, cadences, modulations, form |
 | **Quality control** | Remove repeated notes | 8 drafts a phrase for the website, 12 for the sonata, judged by a critic against habits measured in real Beethoven |
 | **Playback** | MuseScore 2.1 / PyGame MIDI, every note the same volume and dead on the beat | A model of real pianists' timing, dynamics and pedalling, recorded on a sampled Yamaha C5 grand |
 | **Longest piece** | 24 bars | A three-movement, 25-minute sonata |
-| **Sharing** | SoundCloud | A website anyone can use, and this page |
 | **Who wrote the code** | Me, with Stack Overflow and the Keras docs | Claude, with me setting the direction |
 
-### _What changed, and why it matters_
-
+### What changed, and why it matters
 **The transformer.** "Attention Is All You Need", the paper that introduced the transformer, came out in June 2017,
 while I was in the middle of the immersive. Ludwig never had a chance to use it. An LSTM reads music one step at a time and
 has to squeeze everything it remembers into a small state that it passes forward, so by bar 8 it has mostly forgotten bar 1.
@@ -89,8 +85,7 @@ explain it) and the fact that the only test that really counts is whether people
 
 ---
 
-## __Where Ludwig left off__
-
+## Where Ludwig left off
 My 2017 write-up ended with a list of things I wanted to fix. Here they are, with what happened to each.
 
 | What I wrote in 2017 | What Claudewig does |
@@ -100,13 +95,10 @@ My 2017 write-up ended with a list of things I wanted to fix. Here they are, wit
 | "I extract the time signature and metronome markings, but do not use it for anything." | Meter shapes every bar, and a second model decides tempo, rubato and dynamics from real recordings. |
 | "Writing the rules for basic music theory (tonic-predominant-dominant-tonic) proved difficult." | Instead of writing the rules, I measured them in music that theorists had already analysed, and built them into the generator. |
 
-That last one is the heart of the new project, so it gets its own section.
-
 ---
 
-## __The Old Way (2017)__
-
-To recap, Ludwig worked like this:
+## The Old Way (2017)
+Ludwig worked like this:
 
 ```
 Beethoven MIDI files
@@ -126,10 +118,8 @@ Here's what it sounded like, played on the same piano as the new pieces: [Ludwig
 
 ---
 
-## __The New Way (2026)__
-
-### _Step 1: Better data, the kind a music theorist would give you_
-
+## The New Way (2026)
+### Step 1: Better data, the kind a music theorist would give you
 In 2017 I fed in raw MIDI files and the model had to guess which notes made up a chord. Since then, the
 [Digital and Cognitive Musicology Lab](https://www.epfl.ch/labs/dcml/) at EPFL has published something remarkable:
 hundreds of scores where theorists labelled **every chord, every phrase and every cadence** by hand. That covers 740 pieces
@@ -140,12 +130,11 @@ do what the annotators do, checked it against movements it had never seen (it na
 and the full chord 68% of the time), and used it to label the other 38 movements. Those automatic labels are noisier than
 a person's, so they count for less in training.
 
-### _Step 2: An intensive theory analysis_
-
-Before generating anything, I wanted to know what Beethoven actually does. A few findings from 21,445 chord changes:
+### Step 2: An intensive theory analysis
+Before generating anything, I wanted to know what Beethoven actually does. Roman numerals name chords by their place in
+the key: I is home, V is the chord that pulls back to it. A few findings from 21,445 chord changes:
 
 - **Chords pull towards each other.** A dominant seventh (V7) goes to the tonic (I) 57% of the time in major keys.
-- **Inversions have jobs.** V2 has the seventh in the bass, which has to fall a step, and 55% of the time it resolves to I6.
 - **Phrases have destinations.** 44% end on a perfect authentic cadence (the "full stop"), 29% on a half cadence (the
   "comma"). The commonest way to reach the full stop is ii6, V, V7, I.
 - **Phrases come in fours and eights.** 4 and 8 bars are by far the most common phrase lengths.
@@ -164,26 +153,21 @@ from data. The full analysis, with charts, is in [THEORY.md](THEORY.md).
 *Phrases come in fours and eights (left), and real pianists slow down (middle) and get softer (right) as they reach a cadence.
 The performance model learned both.*
 
-### _Step 3: Planning the harmony first_
-
-Remember "Dogs chase cats"? A network without memory gives you "Dogs dogs dogs chase cats chase". Ludwig had memory, but
-its chords were random, which is a bit like writing a sentence where every noun is chosen out of a hat.
+### Step 3: Planning the harmony first
+Ludwig picked its chords at random, like writing a sentence by drawing nouns from a hat.
 
 So Claudewig plans the chords first. A small transformer learned complete chord phrases. I can ask it for "eight bars
 in C minor, ending on a half cadence, moving to E-flat major", and only plans that actually do that are accepted.
 
-### _Step 4: Writing the notes_
-
-The note model is a transformer, the same kind of network behind modern language models, with about 14 million
-parameters. An LSTM passes its memory along one step at a time and gradually forgets. A transformer can look back at
-everything in its window at once: about 1,000 musical events, against Ludwig's 100.
+### Step 4: Writing the notes
+The note model is a transformer with about 14 million parameters. It can see about 1,000 musical events at once,
+against Ludwig's 100.
 
 It is told the planned harmony, how many bars are left until the cadence, and which period it is writing in. Each
 movement in the training data starts with a tag for Beethoven's early, middle or late period, so the same model learns
 three related dialects.
 
-### _Step 5: A critic_
-
+### Step 5: A critic
 My 2017 cleanup step only removed repeated notes. Now the generator writes eight drafts of every phrase and a critic
 picks one. It checks the theory (do the notes on strong beats fit the chord? do dissonances resolve?) and compares each
 draft with real phrases from the same period: how often the melody steps or leaps, how much it repeats, how thick the
@@ -199,20 +183,18 @@ The last-placed draft is the interesting one. Almost every note fits the chords,
 reads as harmony homework rather than music. The critic marks it down for that, just as it marks down drafts that
 wander off the harmony.
 
-### _Step 6: Form_
-
+### Step 6: Form
 Ludwig wrote 24 bars with no beginning, middle or end. Claudewig writes whole movements: a first movement in sonata form
 (exposition, development, recapitulation, coda), a slow movement in song form, and a minuet or scherzo with trio. Themes
 come back, in the right key.
 
-### _Step 7: Sounding like a real piano_
-
+### Step 7: Sounding like a real piano
 In 2017 every note was the same volume and exactly on the beat, played by a MIDI piano. Real pianists don't play like that.
 I trained a second network on 655 recorded performances from the [ASAP dataset](https://github.com/fosfrancesco/asap-dataset),
 lined up note by note with the score. It learned things like:
 
 - slowing down by about 20% into the end of a phrase,
-- playing the melody about 10 velocity units louder than the accompaniment,
+- playing the melody noticeably louder than the accompaniment,
 - lifting the pedal when the harmony changes.
 
 Then the performance is recorded on the [Salamander Grand Piano](https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html),
@@ -226,16 +208,17 @@ The slow movement's third variation (bottom) has a melody that rises over steady
 
 ---
 
-## __Results__
-
+## Results
 I compared six Claudewig movements (two from each period) with six real Beethoven movements the models never saw, cut into 4-bar windows.
 
-| | In range of real Beethoven | Strong-beat notes that fit the harmony | Longest melody shared with training music |
+| | Measures within Beethoven's normal range | Strong-beat notes that fit the harmony | Longest exact copy (notes) |
 |---|---|---|---|
 | Real Beethoven (held out of training) | 90% | 91% | 25 notes |
 | Claudewig | 98% | 95% | 15 notes |
 | Claudewig without theory or critic | 84% | 91% | 16 notes |
 | Ludwig 2017 | 71% | n/a | 7 notes |
+
+*"Normal range" covers 12 measurements of how the melody moves, repeats and is voiced, compared four bars at a time.*
 
 A few honest caveats:
 
@@ -246,8 +229,7 @@ A few honest caveats:
 * Nobody has done a blind listening test yet, and that is the only test that would actually answer my 2017 question.
 
 You can try it yourself at [projectclaudewig.vercel.app](https://projectclaudewig.vercel.app): pick a period, a movement
-and any of the 24 keys. Compose opens the movement Claudewig wrote ahead of time for that choice: 216 in all, each phrase
-chosen from eight drafts by the critic.
+and any of the 24 keys.
 
 Does the period choice really change the music? I checked by asking the note model how well it predicts six Beethoven
 movements it never saw, under each period's label. The right period fitted best for four of the six, where guessing would
@@ -257,8 +239,7 @@ and late sound different here comes from the critic and the movement plans, not 
 
 ---
 
-## __A whole sonata__
-
+## A whole sonata
 The library pieces are single movements of up to five minutes. To test the long form, I gave Claudewig the architecture of
 Beethoven's *Appassionata*, moved to C minor, and let it write the notes: three movements, about 25 minutes.
 [Listen and read the guide, with diagrams of the form, keys and themes](grand_sonata/).
@@ -273,19 +254,17 @@ Beethoven's *Appassionata*, moved to C minor, and let it write the notes: three 
 
 ---
 
-## __Areas for Improvement (2026 edition)__
-
+## Areas for Improvement (2026 edition)
 * **The long argument.** Phrases are convincing; whole movements less so. Beethoven's developments take a motif
   apart and rebuild it. Claudewig restates and modulates.
 * **Phrase rhythm.** Every phrase is 4 or 8 bars. Only a third of Beethoven's are; he stretches, overlaps and interrupts them.
 * **The late style.** Only 16 late-period movements exist, so the late style has the least to learn from, and fugues,
   trills and variation sets are beyond it.
-* **A listening test.** The John Smith test from 2017 is still the one that counts.
+* **A listening test.** Can people tell it from Beethoven in a blind test? That is still the one that counts.
 
 ---
 
-## __Conclusion__
-
+## Conclusion
 In 2017 I wrote that this was "an elementary implementation of deep learning with regards to musical training and
 production." The biggest difference now isn't the size of the network. It's that the music theory I couldn't encode by
 hand is now *in the data*, measured from real scores, and the generator is built around it.

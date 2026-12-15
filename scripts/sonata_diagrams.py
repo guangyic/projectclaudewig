@@ -208,13 +208,18 @@ def harmony(S):
     plt.close(fig)
 
 
+def kn(tonic, mode):
+    """Key name with a proper flat sign: Db major -> D♭ major."""
+    n = T.key_name(tonic, mode)
+    return n[0] + "♭" + n[2:] if n[1] == "b" else n
+
+
 def guide(S):
     L = [f"# {S['title']}, after the Appassionata", "",
          "*Composed by Claudewig's own models on a Mac; no outside AI service was used. Part of [Project Claudewig](../).*", "",
-         f"About **{mmss(S['seconds'])}** in three movements, played on the Salamander Grand Piano. Movement II runs "
-         "straight into III without a break.", "",
-         *[f"**{m['title']}**<br><audio controls preload=\"none\" src=\"audio/{f}.m4a\"></audio><br>" for m, f in
-           zip(S['movements'], ["1_allegro", "2_andante", "3_finale"])], "",
+         f"About **{mmss(S['seconds'])}** in three movements, played on a sampled Yamaha grand "
+         "(the Salamander Grand Piano). Movement II runs straight into III without a break. Each movement's player is "
+         "below, with its listening guide.", "",
          "The whole sonata as one file, and each movement's MIDI, MusicXML score and piano roll, are in "
          "[output/grand_sonata](https://github.com/guangyic/projectclaudewig/tree/main/output/grand_sonata).", "",
          "## The plan", "",
@@ -236,24 +241,30 @@ def guide(S):
          "**Energy:** loudness and note density of the actual performance.", "", "![energy](energy.png)", "",
          "**Where the material comes from:** repeats, variations, answers and development, as arcs.", "", "![themes](themes.png)", "",
          "**Harmony:** each movement's chord vocabulary.", "", "![harmony](harmony.png)", ""]
+    files = {1: "1_allegro", 2: "2_andante", 3: "3_finale"}
     for m in S["movements"]:
-        L += [f"## {m['title']} ({m['key']}, {mmss(m['seconds'])})", "",
-              f"Chosen from {m['critic']['candidates']} complete versions; mean critic score {m['critic']['mean']}, worst phrase {m['critic']['worst']} "
-              "(0 is the critic's neutral point; below is a phrase it accepted with reservations).", "",
-              "### Listening guide", "", "| Time in sonata | Bar | Section |", "|---|---|---|"]
+        n = m["critic"]["candidates"]
+        chosen = ("Only one of three attempts finished (the others stalled on a coda phrase)" if n == 1 else f"The best of {n} complete versions")
+        L += [f"## {m['title']} ({kn(m['tonic'], m['mode'])}, {mmss(m['seconds'])})", "",
+              f"<audio controls preload=\"none\" src=\"audio/{files[m['number']]}.m4a\"></audio>", "",
+              f"{chosen}. Mean critic score {m['critic']['mean']}, weakest phrase {m['critic']['worst']} "
+              "(scores run roughly −1 to 1; below 0 means the critic had doubts).", "",
+              "### Listening guide", "", "| Time | Bar | Section |", "|---|---|---|"]
         for r in m["phrases"]:
             if r["section"]:
-                L.append(f"| {mmss(m['start'] + r['seconds'])} | {r['bar']} | {r['section']} ({T.key_name(*key_of(m, r))}) |")
-        L += ["", "### Every phrase", "",
-              "| Bar | Phrase | Key | Cadence | Harmony (Roman numerals, one bar per `|`) | Comes from | Critic |",
-              "|---|---|---|---|---|---|---|"]
+                k = kn(*key_of(m, r))
+                sec = r["section"] if k in r["section"] else f"{r['section']} ({k})"
+                L.append(f"| {mmss(r['seconds'])} | {r['bar']} | {sec} |")
+        L += ["", "<details markdown=\"1\"><summary>Every phrase, with its harmony and critic score (for musicians)</summary>", "",
+              "| Bar | Phrase | Key · cadence | Harmony (one bar per ¦) | Comes from | Critic |",
+              "|---|---|---|---|---|---|"]
         for r in m["phrases"]:
             src = (f"repeats {r['copy']}" if r["copy"] else f"varies {r['vary']}" if r["vary"] else
                    f"answers {r['opening']}" if r["opening"] else f"develops {r['theme']}" if r["theme"] else "new")
-            sc = r["critic"].get("score", "")
-            L.append(f"| {r['bar']} | {r['name']} | {T.key_name(*key_of(m, r))} | {r['cadence']} | "
-                     f"{r['harmony'].replace('|', '¦')} | {src} | {sc} |")
-        L.append("")
+            sc = r["critic"].get("score", "–") if not r["copy"] else "–"
+            L.append(f"| {r['bar']} | {r['name']} | {kn(*key_of(m, r))} · {r['cadence']} | "
+                     f"{r['harmony'].replace('|', '¦').strip(' ¦')} | {src} | {sc} |")
+        L += ["", "</details>", ""]
     L += ["## Honest limits", "",
           "* The form, keys, lengths and dynamics are a plan I wrote from the Appassionata's score. Within each phrase the "
           "harmony planner and note model compose freely, and the critic picks the best of twelve drafts.",
@@ -261,7 +272,7 @@ def guide(S):
           "cannot yet do is develop a motif the way Beethoven does, by fragmenting and sequencing it with intent; "
           "\"develops\" here means the earlier phrase is in the model's context, so it tends to borrow its figures.",
           "* One tempo per movement, plus a sudden speed-up for the Più allegro and Presto codas.",
-          "* Nobody has listened to it blind against the real thing. It is untested, as agreed: judge it by ear.", ""]
+          "* Nobody has yet compared it blind against the real thing. Judge it by ear.", ""]
     (DOCS / "README.md").write_text("\n".join(L))
 
 
