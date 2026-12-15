@@ -53,11 +53,12 @@ def main():
         groups = pickle.loads(cache.read_bytes())
     else:
         groups = {"held-out Beethoven": held}
-        jobs = [("sonata", 0, 1), ("adagio", 8, 0), ("minuet", 2, 0), ("sonata", 5, 1), ("sonata", 10, 0), ("adagio", 4, 0)][: a.pieces]
+        jobs = [("sonata", 0, 1, "middle"), ("adagio", 8, 0, "early"), ("minuet", 2, 0, "late"),
+                ("sonata", 5, 1, "early"), ("sonata", 10, 0, "late"), ("adagio", 4, 0, "middle")][: a.pieces]
         for label, kw in (("Claudewig", {}), ("Claudewig, no theory steering or critic", dict(drafts=1, theory=False))):
             out = []
-            for i, (f, t, m) in enumerate(jobs):
-                c = Composer(ROOT / "runs/notes.pt", seed=100 + i, **kw)
+            for i, (f, t, m, period) in enumerate(jobs):
+                c = Composer(seed=100 + i, period=period, **kw)
                 for k in range(4):
                     try:
                         out.append(c.compose(f, t, m, verbose=False)[0])

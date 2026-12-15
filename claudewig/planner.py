@@ -14,12 +14,10 @@ import math
 import random
 import sys
 import numpy as np
-import torch
-import torch.nn.functional as F
 from . import theory as T
 from .analysis import phrase_chords, rel
 from .corpus import ROOT, TPQ, load_all
-from .model import Config, Transformer
+from .npmodel import ASSETS, NPTransformer
 from .tokens import CADS, METERS, style_of
 
 HALF = TPQ // 2                     # harmonic grid: eighth notes
@@ -42,7 +40,7 @@ def phrase_tokens(s, p, cs, bars):
     bar = s.bars[min(b0 + 1, len(s.bars) - 1)]
     m = f"{bar.num}/{bar.den}"
     e = kr(cs[-1])
-    out = [f"STYLE_{style_of(s.corpus)}", f"MODE_{k0[1]}", f"METER_{m if m in METERS else 'other'}",
+    out = [f"STYLE_{style_of(s.corpus, s.name)}", f"MODE_{k0[1]}", f"METER_{m if m in METERS else 'other'}",
            f"BARS_{bars}", f"CAD_{p.cadence or 'none'}", f"TO_{e[0]}_{e[1]}"]
     cur, key, last = 0, (0, k0[1]), None
     for c in cs:
@@ -69,7 +67,7 @@ def dataset():
             if 2 <= bars <= MAXBARS:
                 t = phrase_tokens(s, p, cs, bars)
                 if len(t) < MAXLEN:
-                    data.append((f"{s.corpus}/{s.name}", style_of(s.corpus), t))
+                    data.append((f"{s.corpus}/{s.name}", style_of(s.corpus, s.name), t))
     return data
 
 
@@ -94,6 +92,9 @@ def bigram_nll(train, val, known):
 
 
 def train(steps=3000, dev="cpu"):
+    import torch
+    import torch.nn.functional as F
+    from .model import Config, Transformer
     from .train_notes import HELD_OUT
     data = dataset()
     held = {f"beethoven_piano_sonatas/{h}" for h in HELD_OUT}
@@ -104,7 +105,7 @@ def train(steps=3000, dev="cpu"):
     print(len(tr), "train phrases", len(va), "held-out; vocab", len(vocab), flush=True)
     enc = lambda t: np.pad([ix.get(x, 1) for x in t], (0, MAXLEN - len(t)))
     X, Xv = np.stack([enc(t) for *_, t in tr]), torch.tensor(np.stack([enc(t) for *_, t in va])).to(dev)
-    w = np.array([{"beethoven": 4, "classical": 2, "quartet": 1.5, "baroque": .6, "romantic": .5}[s] for _, s, _ in tr])
+    w = np.array([{"classical": 2, "quartet": 1.5, "baroque": .6, "romantic": .5}.get(s, 4) for _, s, _ in tr])
     w = w / w.sum()
     is_ch = torch.tensor([t.startswith("C_") for t in vocab]).to(dev)
     m = Transformer(Config(len(vocab), 192, 4, 4, MAXLEN, 0.25)).to(dev)
@@ -143,29 +144,32 @@ DOM = {(7, "M"), (7, "Mm7")}
 
 
 class Planner:
-    def __init__(self, path=None):
-        path = path or ROOT / "runs/planner.pt"
-        self.model = Transformer.load(path)
-        self.vocab = torch.load(path, map_location="cpu", weights_only=True)["vocab"]
+    def __init__(self, path=None, batch=96, want=12):
+        self.batch, self.want = batch, want                    # candidates sampled per round, valid plans wanted
+        self.model = NPTransformer(path or ASSETS / "planner.npz")
+        self.vocab = self.model.meta["vocab"]
         self.ix = {t: i for i, t in enumerate(self.vocab)}
 
-    @torch.no_grad()
     def _sample(self, head, n, temp, bars, bar_half):
-        ids = torch.tensor([[self.ix[h] for h in head]] * n)
-        caches = [[] for _ in self.model.blocks]
-        lo = self.model(ids, caches)[:, -1]
+        caches = [[] for _ in range(self.model.n)]
+        lo = self.model(np.array([[self.ix[h] for h in head]] * n), caches)[:, -1]
         seqs, done, lp = [[] for _ in range(n)], [False] * n, np.zeros(n)
         for t in range(MAXLEN - len(head) - 1):
             lo[:, :2] = -1e9
-            p = F.softmax(lo / temp, -1)
-            top = torch.sort(p, descending=True)
-            cut = (top.values.cumsum(-1) - top.values) > 0.93
-            p = p.scatter(1, top.indices, top.values.masked_fill(cut, 0))
-            nx = torch.multinomial(p, 1)
-            l1 = F.log_softmax(lo, -1).gather(1, nx)[:, 0].numpy()
+            ls = lo - lo.max(1, keepdims=True)
+            ls = ls - np.log(np.exp(ls).sum(1, keepdims=True))
+            p = np.exp(ls / temp)
+            p /= p.sum(1, keepdims=True)
+            o = np.argsort(-p, 1)
+            ps = np.take_along_axis(p, o, 1)
+            ps[(ps.cumsum(1) - ps) > 0.93] = 0
+            ps /= ps.sum(1, keepdims=True)
+            pick = (ps.cumsum(1) < np.random.random((n, 1))).sum(1).clip(0, ps.shape[1] - 1)
+            nx = o[np.arange(n), pick]
+            l1 = ls[np.arange(n), nx]
             for i in range(n):
                 if not done[i]:
-                    w = self.vocab[nx[i, 0]]
+                    w = self.vocab[nx[i]]
                     lp[i] += l1[i]
                     if w == "EOS":
                         done[i] = True
@@ -173,7 +177,7 @@ class Planner:
                         seqs[i].append(w)
             if all(done):
                 break
-            lo = self.model(nx, caches, start=len(head) + t)[:, -1]
+            lo = self.model(nx[:, None], caches, start=len(head) + t)[:, -1]
         return [(s, l / (len(s) + 1)) for s, d, l in zip(seqs, done, lp) if d]
 
     @staticmethod
@@ -225,7 +229,7 @@ class Planner:
             return dom and z.chord[0] in (8, 9)
         return True
 
-    def phrase(self, mode, meter, bars, cad, to=None, start_tonic=True, style="beethoven", temp=0.95, want=12, seed_chords=None):
+    def phrase(self, mode, meter, bars, cad, to=None, start_tonic=True, style="beethoven_middle", temp=0.95, want=None, seed_chords=None):
         """Return the planned chords for one phrase; picks a likely but not the most obvious valid sample."""
         to = to or (0, mode)
         num, den = map(int, meter.split("/"))
@@ -240,9 +244,9 @@ class Planner:
                     seeded.append("|")
                     cur += 1
                 seeded += [f"P_{c.pos // HALF}", "C_%d_%s_%d" % c.chord]
-        good = []
+        good, want = [], want or self.want
         for _ in range(40):
-            for s, lp in self._sample(head + seeded, 96, temp, bars, bar_len // HALF):
+            for s, lp in self._sample(head + seeded, self.batch, temp, bars, bar_len // HALF):
                 cs = self.parse(seeded + s, mode)
                 if cs and self.valid(cs, bars, bar_len, cad, to, start_tonic, beat):
                     div = len({c.chord for c in cs}) / len(cs)
@@ -271,6 +275,8 @@ def describe(cs) -> str:
 if __name__ == "__main__":
     if "train" in sys.argv:
         train()
+        from .npmodel import export
+        export(["planner"])
     P = Planner()
     for a in [(1, "4/4", 8, "PAC"), (1, "4/4", 4, "HC"), (0, "3/4", 8, "PAC"), (0, "2/4", 8, "HC", (7, 0)), (1, "2/4", 8, "HC", (3, 0))]:
         try:

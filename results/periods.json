@@ -1,0 +1,66 @@
+{
+ "movements": [
+  {
+   "movement": "01-1",
+   "period": "early",
+   "nll": {
+    "early": 0.5926,
+    "middle": 0.595,
+    "late": 0.6203
+   },
+   "best": "early"
+  },
+  {
+   "movement": "08-2",
+   "period": "early",
+   "nll": {
+    "early": 0.602,
+    "middle": 0.6063,
+    "late": 0.5869
+   },
+   "best": "late"
+  },
+  {
+   "movement": "17-3",
+   "period": "middle",
+   "nll": {
+    "early": 0.589,
+    "middle": 0.5669,
+    "late": 0.5858
+   },
+   "best": "middle"
+  },
+  {
+   "movement": "21-1",
+   "period": "middle",
+   "nll": {
+    "early": 0.4401,
+    "middle": 0.427,
+    "late": 0.4251
+   },
+   "best": "late"
+  },
+  {
+   "movement": "23-1",
+   "period": "middle",
+   "nll": {
+    "early": 0.8842,
+    "middle": 0.879,
+    "late": 0.88
+   },
+   "best": "middle"
+  },
+  {
+   "movement": "30-1",
+   "period": "late",
+   "nll": {
+    "early": 1.0039,
+    "middle": 1.007,
+    "late": 0.8865
+   },
+   "best": "late"
+  }
+ ],
+ "true_period_fits_best": 0.6666666666666666,
+ "mean_advantage_nats": 0.0263
+}

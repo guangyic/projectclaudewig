@@ -22,7 +22,8 @@ MAXPOS, PLO, PHI, NPH = 192, 21, 108, 10
 RATES = [0, .25, .5, 1, 1.5, 2, 3, 4, 6, 8]       # attacks per quarter note
 
 VOCAB: list[str] = ["PAD", "BOS", "EOS", "BAR"]
-VOCAB += [f"COMP_{c}" for c in ("beethoven", "classical", "baroque", "romantic", "quartet")]
+STYLES = ("beethoven_early", "beethoven_middle", "beethoven_late", "classical", "baroque", "romantic", "quartet")
+VOCAB += [f"COMP_{c}" for c in STYLES]
 VOCAB += [f"METER_{m}" for m in METERS] + [f"PH_{i}" for i in range(NPH)] + [f"CAD_{c}" for c in CADS]
 VOCAB += [f"{h}R_{i}" for h in "RL" for i in range(len(RATES))] + [f"POS_{i}" for i in range(MAXPOS)]
 VOCAB += [f"KEY_{t}_{m}" for m in (0, 1) for t in range(12)] + [f"ROOT_{i}" for i in range(12)]
@@ -49,9 +50,18 @@ def shift_map(k: int) -> np.ndarray:
     return m
 
 
-def style_of(corpus: str) -> str:
+PERIODS = {"early": range(1, 16), "middle": range(16, 28), "late": range(28, 33)}
+
+
+def period_of(name: str) -> str:
+    """Sonata number -> period: early to Op. 28 (1802), middle Op. 31 to Op. 90, late Op. 101 to 111."""
+    no = int(name.split("-")[0])
+    return next(p for p, r in PERIODS.items() if no in r)
+
+
+def style_of(corpus: str, name: str = "") -> str:
     if corpus.startswith("beethoven"):
-        return "beethoven"
+        return f"beethoven_{period_of(name)}"
     if corpus in ("ABC", "pleyel_quartets", "mendelssohn_quartets"):
         return "quartet"
     if corpus in ("mozart_piano_sonatas", "kozeluh_sonatas", "jc_bach_sonatas"):
@@ -116,7 +126,7 @@ def encode(s: Score) -> tuple[list[int], list[int]]:
             b = bar_of(n.on)
             by_bar[b].setdefault(n.on - starts[b], [None, []])[1].append(n)
             in_bar[b].append(n)
-    toks, idx = [ID["BOS"], ID[f"COMP_{style_of(s.corpus)}"]], []
+    toks, idx = [ID["BOS"], ID[f"COMP_{style_of(s.corpus, s.name)}"]], []
     for b, bar in enumerate(s.bars):
         idx.append(len(toks))
         toks += bar_header(bar, ph[b], cad[b], hand_rates(in_bar[b], bar.length))

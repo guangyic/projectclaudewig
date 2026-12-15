@@ -10,17 +10,21 @@ import math
 import pickle
 import sys
 import numpy as np
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
 from .corpus import CACHE, ROOT
+from .npmodel import ASSETS, NPPerfNet
 from .perform_data import FEATS, TARGETS
+try:                                   # needed for training only; composing runs on numpy
+    import torch
+    import torch.nn as nn
+    import torch.nn.functional as F
+except ImportError:
+    torch = None
 
 SEG = 256
 CI = [FEATS.index(k) for k in ("phrase_known", "phrase_from", "phrase_to", "phrase_pos", "cad_strong", "chord_change", "nonchord")]
 
 
-class PerfNet(nn.Module):
+class PerfNet(nn.Module if torch else object):
     def __init__(self, n_style, d=160, z=16):
         super().__init__()
         self.style = nn.Embedding(n_style, z)
@@ -100,18 +104,14 @@ class Performer:
     """Plays a generated Score in the manner of one of the recorded pianists."""
 
     def __init__(self, path=None):
-        ck = torch.load(path or ROOT / "runs/perform.pt", map_location="cpu", weights_only=True)
-        self.net = PerfNet(ck["n"])
-        self.net.load_state_dict(ck["state"])
-        self.net.eval()
-        self.meta = ck["meta"]
+        self.net = NPPerfNet(path or ASSETS / "perform.npz")
+        self.meta = self.net.meta["meta"]
 
     def pianists(self):
         """Interpretations the model reproduces best on passages it never trained on (see `calibrate`)."""
-        f = ROOT / "results/pianists.json"
+        f = ASSETS / "pianists.json"
         return json.loads(f.read_text())["styles"] if f.exists() else calibrate(self)
 
-    @torch.no_grad()
     def play(self, s, bpm, style=None, phrases=None, seed=0, rubato=1.35, dynamics=1.3):
         """Return (notes [(on, off, pitch, vel)], pedal [(t, value)], beat times) in seconds.
 
@@ -133,8 +133,7 @@ class Performer:
         x = score_features(on / TPQ, dur / TPQ, pit, left, beat, phase / TPQ, bar.length / TPQ, ph, np.stack([ch, nonchord(s, on, pit)], 1))
         if style is None:
             style = int(rng.choice(self.pianists()))
-        z = self.net.style(torch.tensor([style]))
-        y = self.net(torch.tensor(x)[None], z)[0].numpy()
+        y = self.net(x.astype(np.float32), self.net.style(style))
 
         # tempo: average the prediction in each beat, smooth, and integrate to a time map
         bt = int(round(beat * TPQ))
@@ -190,6 +189,13 @@ class Performer:
 
 
 def calibrate(perf, keep=30):
+    """Needs the training data and PyTorch; run on the training machine (writes results/pianists.json)."""
+    tp = Performer.__new__(Performer)
+    ck = torch.load(ROOT / "runs/perform.pt", map_location="cpu", weights_only=True)
+    tp.net = PerfNet(ck["n"])
+    tp.net.load_state_dict(ck["state"])
+    tp.net.eval()
+    perf = tp
     D = pickle.loads((CACHE / "performances.pkl").read_bytes())
     D = [d for d in D if len(d["x"]) > SEG + 8]
     rows = []
@@ -207,6 +213,7 @@ def calibrate(perf, keep=30):
     out = dict(styles=[r[1] for r in rows[:keep]], candidates=len(rows),
                predicted_spread=np.median([r[2] for r in rows], 0).round(2).tolist(), real_spread=np.median([r[3] for r in rows], 0).round(2).tolist())
     (ROOT / "results/pianists.json").write_text(json.dumps(out))
+    (ASSETS / "pianists.json").write_text(json.dumps(out))
     return out["styles"]
 
 

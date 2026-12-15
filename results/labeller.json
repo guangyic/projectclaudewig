@@ -1,0 +1,147 @@
+{
+ "best": {
+  "key": 0.71,
+  "root": 0.876,
+  "ctype": 0.851,
+  "bass": 0.793,
+  "chord": 0.683,
+  "cadence precision": 0.525,
+  "cadence recall": 0.547,
+  "step": 5500,
+  "loss": 1.575
+ },
+ "history": [
+  {
+   "key": 0.731,
+   "root": 0.824,
+   "ctype": 0.796,
+   "bass": 0.761,
+   "chord": 0.601,
+   "cadence precision": 0.524,
+   "cadence recall": 0.478,
+   "step": 500,
+   "loss": 3.247
+  },
+  {
+   "key": 0.631,
+   "root": 0.835,
+   "ctype": 0.798,
+   "bass": 0.774,
+   "chord": 0.612,
+   "cadence precision": 0.49,
+   "cadence recall": 0.603,
+   "step": 1000,
+   "loss": 2.668
+  },
+  {
+   "key": 0.736,
+   "root": 0.845,
+   "ctype": 0.829,
+   "bass": 0.779,
+   "chord": 0.645,
+   "cadence precision": 0.554,
+   "cadence recall": 0.487,
+   "step": 1500,
+   "loss": 2.556
+  },
+  {
+   "key": 0.708,
+   "root": 0.859,
+   "ctype": 0.838,
+   "bass": 0.788,
+   "chord": 0.661,
+   "cadence precision": 0.459,
+   "cadence recall": 0.549,
+   "step": 2000,
+   "loss": 2.541
+  },
+  {
+   "key": 0.751,
+   "root": 0.854,
+   "ctype": 0.83,
+   "bass": 0.779,
+   "chord": 0.649,
+   "cadence precision": 0.479,
+   "cadence recall": 0.583,
+   "step": 2500,
+   "loss": 2.259
+  },
+  {
+   "key": 0.722,
+   "root": 0.863,
+   "ctype": 0.845,
+   "bass": 0.791,
+   "chord": 0.673,
+   "cadence precision": 0.454,
+   "cadence recall": 0.478,
+   "step": 3000,
+   "loss": 2.224
+  },
+  {
+   "key": 0.716,
+   "root": 0.863,
+   "ctype": 0.84,
+   "bass": 0.788,
+   "chord": 0.665,
+   "cadence precision": 0.527,
+   "cadence recall": 0.504,
+   "step": 3500,
+   "loss": 2.229
+  },
+  {
+   "key": 0.743,
+   "root": 0.869,
+   "ctype": 0.849,
+   "bass": 0.79,
+   "chord": 0.67,
+   "cadence precision": 0.54,
+   "cadence recall": 0.568,
+   "step": 4000,
+   "loss": 1.789
+  },
+  {
+   "key": 0.691,
+   "root": 0.875,
+   "ctype": 0.855,
+   "bass": 0.786,
+   "chord": 0.677,
+   "cadence precision": 0.496,
+   "cadence recall": 0.555,
+   "step": 4500,
+   "loss": 1.63
+  },
+  {
+   "key": 0.711,
+   "root": 0.872,
+   "ctype": 0.847,
+   "bass": 0.795,
+   "chord": 0.679,
+   "cadence precision": 0.526,
+   "cadence recall": 0.535,
+   "step": 5000,
+   "loss": 1.721
+  },
+  {
+   "key": 0.71,
+   "root": 0.876,
+   "ctype": 0.851,
+   "bass": 0.793,
+   "chord": 0.683,
+   "cadence precision": 0.525,
+   "cadence recall": 0.547,
+   "step": 5500,
+   "loss": 1.575
+  },
+  {
+   "key": 0.708,
+   "root": 0.876,
+   "ctype": 0.853,
+   "bass": 0.791,
+   "chord": 0.683,
+   "cadence precision": 0.504,
+   "cadence recall": 0.534,
+   "step": 6000,
+   "loss": 1.773
+  }
+ ]
+}

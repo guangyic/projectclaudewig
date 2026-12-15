@@ -1,11 +1,11 @@
 import copy
 import numpy as np
 from claudewig import theory as T
-from claudewig.compose import PhraseOut, Spec, release, transpose_phrase
+from claudewig.compose import FORMS, MAX_SECONDS, MOVEMENTS, PhraseOut, Spec, dump_state, load_state, release, seconds, transpose_phrase
 from claudewig.corpus import Bar, Chord, Note, Phrase, Score
 from claudewig.export import spell
 from claudewig.planner import PlanChord, Planner
-from claudewig.tokens import ID, PHI, PLO, V, VOCAB, encode, shift_map
+from claudewig.tokens import ID, PHI, PLO, V, VOCAB, encode, period_of, shift_map, style_of
 
 
 def test_keys():
@@ -32,7 +32,7 @@ def test_spelling_follows_the_key():
 
 
 def _score():
-    return Score("t", "beethoven_piano_sonatas", (0, 1), [Bar(0, 96, 4, 4), Bar(96, 96, 4, 4)],
+    return Score("23-1", "beethoven_piano_sonatas", (0, 1), [Bar(0, 96, 4, 4), Bar(96, 96, 4, 4)],
                  [Note(0, 24, 48, 1), Note(0, 48, 63, 0), Note(48, 48, 62, 0), Note(96, 96, 60, 0), Note(96, 96, 48, 1)],
                  [Chord(0, 0, 1, 0, "m", 0), Chord(48, 0, 1, 7, "M", 7), Chord(96, 0, 1, 0, "m", 0)], [Phrase(0, 96, "PAC")])
 
@@ -40,6 +40,7 @@ def _score():
 def test_tokens_and_transposition():
     t, bars = encode(_score())
     words = [VOCAB[i] for i in t]
+    assert words[1] == "COMP_beethoven_middle"          # Appassionata
     assert len(bars) == 2 and words.count("CAD_PAC") == 2 and "PH_1" in words and "PH_0" in words
     up = shift_map(5)
     assert len(up) == V and VOCAB[up[ID["PITCH_0_60"]]] == "PITCH_0_65" and VOCAB[up[ID["KEY_9_1"]]] == "KEY_2_1"
@@ -78,3 +79,24 @@ def test_held_notes_let_go_when_the_harmony_moves():
     assert out[0][0].dur == 72        # C is foreign to V: one beat of suspension, then released
     assert out[0][1].dur == 96        # G belongs to V: held, but not past the phrase
     assert out[0][2].dur == 30
+
+
+def test_periods():
+    assert [period_of(n) for n in ("1-1", "15-4", "16-1", "27-2", "28-1", "32-2")] == ["early", "early", "middle", "middle", "late", "late"]
+    assert style_of("beethoven_auto", "29-3") == "beethoven_late" and style_of("mozart_piano_sonatas", "K279-1") == "classical"
+
+
+def test_every_movement_fits_the_time_limit():
+    for period in MOVEMENTS.values():
+        for form, meter, bpm, energy, _ in period.values():
+            assert seconds(form, meter, bpm, energy) <= MAX_SECONDS
+
+
+def test_work_in_progress_survives_a_round_trip():
+    sp = FORMS["sonata"][0](1)[0]
+    p = PhraseOut(sp, [[Chord(0, 0, 1, 0, "m", 0)]], [[Note(0, 24, 60, 0), Note(0, 48, 36, 1)]], [(3, 2)], "HC", "i", {"score": 1.0})
+    p.plan = [PlanChord(0, 0, (0, 1), (0, "m", 0))]
+    st = dict(form="sonata", tonic=0, mode=1, meter="4/4", energy=1.0, name="x", seed=5, specs=FORMS["sonata"][0](1), done=[p])
+    back = load_state(dump_state(st))
+    q = back["done"][0]
+    assert back["seed"] == 5 and q.spec.name == "P1" and q.notes == p.notes and q.chords == p.chords and q.plan == p.plan

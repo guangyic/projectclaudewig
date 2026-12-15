@@ -2,18 +2,19 @@
 from __future__ import annotations
 import bisect
 import copy
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
+import json
 import math
 import random
+import time
 import numpy as np
-import torch
 from . import theory as T
 from .analysis import note_stats
-from .corpus import Bar, Chord, Note, Phrase, Score, TPQ, load_all
-from .model import Transformer, device
-from .norms import measure, oddness, surface, textures
+from .corpus import Bar, Chord, Note, Phrase, Score, TPQ
+from .norms import measure, oddness, sonatas, surface, textures
+from .npmodel import ASSETS, NPTransformer
 from .planner import PlanChord, Planner, describe
-from .tokens import (BAR_ID, ID, NPH, RATES, V, VOCAB, bar_header, chord_tokens, encode, note_tokens)
+from .tokens import (BAR_ID, ID, NPH, PERIODS, RATES, V, VOCAB, bar_header, chord_tokens, encode, note_tokens)
 
 
 # ---------------------------------------------------------------- form
@@ -95,6 +96,51 @@ def minuet(mode, d=1.0):
 
 FORMS = {"sonata": (sonata, "4/4", 132), "adagio": (adagio, "3/4", 50), "minuet": (minuet, "3/4", 126)}
 
+# What each period's first, second and third movements are like. The note model and planner learn the
+# period's language from its own sonatas; these presets set the frame: form, meter, tempo, energy.
+MOVEMENTS = {
+    "early": {1: ("sonata", "4/4", 132, 1.0, "Allegro"), 2: ("adagio", "3/4", 50, 1.0, "Adagio"),
+              3: ("minuet", "3/4", 126, 1.0, "Menuetto")},
+    "middle": {1: ("sonata", "4/4", 144, 1.15, "Allegro con brio"), 2: ("adagio", "2/4", 54, 1.1, "Andante con moto"),
+               3: ("minuet", "3/4", 168, 1.15, "Scherzo: Allegro vivace")},
+    "late": {1: ("sonata", "3/4", 112, 0.9, "Moderato cantabile, molto espressivo"),
+             2: ("adagio", "3/4", 44, 0.95, "Adagio, ma non troppo"), 3: ("minuet", "2/4", 152, 1.1, "Allegro molto")},
+}
+MAX_SECONDS = 300
+
+
+def movement(period, number):
+    form, meter, bpm, energy, tempo = MOVEMENTS[period][number]
+    return dict(form=form, meter=meter, bpm=bpm, energy=energy, tempo=tempo)
+
+
+def seconds(form, meter, bpm, energy=1.0):
+    num, den = map(int, meter.split("/"))
+    bars = sum(sp.bars for sp in FORMS[form][0](0, energy))
+    return bars * num * 4 / den / bpm * 60 * 1.08          # rubato and the final ritardando
+
+
+def style_assets(path=ASSETS / "style.json"):
+    """Per period: surface norms, phrase textures and how surprising real music is to the model.
+    Needs the training data; the result ships with the web service."""
+    net = NPTransformer(ASSETS / "notes.npz")
+    keep = np.array([t.split("_")[0] in ("PITCH", "DUR", "POS", "BAR") for t in VOCAB])
+    out = {}
+    for period in PERIODS:
+        lps = []
+        for s in [x for x in sonatas(period) if x.corpus == "beethoven_piano_sonatas" or period == "late"][::3]:
+            t, bars = encode(s)
+            a = bars[len(bars) // 3]
+            x = np.array(t[:2] + t[a:a + 640])
+            lo = net(x[None, :-1])[0]
+            lo = lo - lo.max(-1, keepdims=True)
+            lp = (lo - np.log(np.exp(lo).sum(-1, keepdims=True)))[np.arange(len(x) - 1), x[1:]][300:]
+            lps.append(float(lp[keep[x[301:]]].mean()))
+        out[period] = dict(norms=measure(period), textures=textures(period), typical=[float(np.mean(lps)), float(np.std(lps))])
+        print(period, len(out[period]["textures"]), "phrase textures; typical log-prob", out[period]["typical"], flush=True)
+    path.write_text(json.dumps(out))
+    return out
+
 
 # ---------------------------------------------------------------- material
 @dataclass
@@ -145,16 +191,14 @@ def transpose_phrase(p: PhraseOut, k: int, home: int, to_mode: int) -> PhraseOut
 
 
 class Composer:
-    def __init__(self, notes_path, seed=0, dev=None, drafts=12, temp=0.95, theory=True):
-        self.dev = dev or device()
-        self.net = Transformer.load(notes_path, self.dev)
-        self.plan = Planner()
-        self.drafts, self.temp, self.theory = drafts, temp, theory
-        random.seed(seed)
-        np.random.seed(seed)
-        torch.manual_seed(seed)
-        self.textures, self.norms = textures(), measure()
-        self.typical = self._typical()
+    def __init__(self, notes_path=None, seed=0, drafts=12, temp=0.95, theory=True, period="middle", planner=None):
+        self.net = NPTransformer(notes_path or ASSETS / "notes.npz")
+        self.plan = planner or Planner()
+        self.timing = {"plan": 0.0, "draft": 0.0, "judge": 0.0}
+        self.drafts, self.temp, self.theory, self.period, self.seed = drafts, temp, theory, period, seed
+        f = ASSETS / "style.json"
+        st = (json.loads(f.read_text()) if f.exists() else style_assets())[period]
+        self.textures, self.norms, self.typical = st["textures"], st["norms"], tuple(st["typical"])
         kinds = [t.split("_")[0] for t in VOCAB]
         self.is_pitch = np.array([k == "PITCH" for k in kinds])
         self.is_dur = np.array([k == "DUR" for k in kinds])
@@ -163,20 +207,6 @@ class Composer:
         self.hand = np.array([int(t.split("_")[1]) if k == "PITCH" else -1 for t, k in zip(VOCAB, kinds)])
         self.pos = np.array([int(t.split("_")[1]) if k == "POS" else -1 for t, k in zip(VOCAB, kinds)])
         self.order = np.where(self.is_pitch, np.where(self.hand == 1, self.pitch, self.pitch + 200), -1)
-
-    @torch.no_grad()
-    def _typical(self):
-        """How surprising real Beethoven is to the model. Drafts should be about this surprising:
-        always choosing the likeliest music is how generators end up dull."""
-        keep = torch.tensor([t.split("_")[0] in ("PITCH", "DUR", "POS", "BAR") for t in VOCAB], device=self.dev)
-        out = []
-        for s in load_all(["beethoven_piano_sonatas"])[::5]:
-            t, bars = encode(s)
-            a = bars[len(bars) // 3]
-            x = torch.tensor([t[:2] + t[a:a + 700]], device=self.dev)
-            lp = self.net(x[:, :-1]).float().log_softmax(-1).gather(2, x[:, 1:, None])[0, 300:, 0]
-            out.append(lp[keep[x[0, 301:]]].mean().item())
-        return float(np.mean(out)), float(np.std(out))
 
     def texture(self, bars, busy, cad):
         """Borrow the rhythmic profile (not the notes) of a real phrase of this length and energy."""
@@ -203,7 +233,7 @@ class Composer:
                 break
             out.insert(0, r)
             size += len(r)
-        return [ID["BOS"], ID["COMP_beethoven"]] + th + [t for r in out for t in r]
+        return [ID["BOS"], ID[f"COMP_beethoven_{self.period}"]] + th + [t for r in out for t in r]
 
     def bar_tokens(self, p, b, header=None):
         n = len(p.notes)
@@ -220,7 +250,6 @@ class Composer:
                 t = t + note_tokens(x)
         return t
 
-    @torch.no_grad()
     def draft(self, ctx, chords, rates, cad, given):
         """Write n drafts of a phrase over fixed harmony. `given` bars are restated verbatim."""
         N, bars, L = self.drafts, len(chords), self.bar.length
@@ -254,17 +283,17 @@ class Composer:
         for s in st:
             s["must"] = False
             next_bar(s)
-        x = torch.tensor([hist] * N, device=self.dev)
-        caches = [[] for _ in self.net.blocks]
+        x = np.array([hist] * N)
+        caches = [[] for _ in range(self.net.n)]
         at = 0
-        room = self.net.c.ctx + 400                     # rotary positions extrapolate a little past training length
+        room = self.net.ctx + 400                       # rotary positions extrapolate a little past training length
         while not all(s["end"] for s in st) and at + x.shape[1] < room:
-            lo = self.net(x, caches, at)[:, -1].float()
+            lo = self.net(x, caches, at)[:, -1]
             at += x.shape[1]
             need = [i for i, s in enumerate(st) if not s["end"] and not s["q"]]
             nxt = [0] * N
             if need:
-                raw = lo[need].cpu().numpy()
+                raw = lo[need]
                 for r, i in zip(raw, need):
                     nxt[i] = self.choose(r, st[i], L, push_chord, open_pos, next_bar, bars)
             for i, s in enumerate(st):
@@ -272,7 +301,7 @@ class Composer:
                     nxt[i] = s["q"].pop(0)
                 elif s["end"]:
                     nxt[i] = ID["BAR"]
-            x = torch.tensor(nxt, device=self.dev)[:, None]
+            x = np.array(nxt)[:, None]
         return [(release(s["notes"], chords, L), s["lp"] / max(1, s["k"])) for s in st if s["end"]]
 
     def choose(self, r, s, L, push_chord, open_pos, next_bar, bars):
@@ -390,15 +419,31 @@ class Composer:
             n.dur = min(n.dur, fin.on - n.on)
         p.notes[-1] = keep + _closing_chord(tonic, mode, tops[-1] if tops else 72, fin.on, self.bar.length - fin.on)
 
-    # ---- the whole movement
-    def compose(self, form="sonata", tonic=0, mode=1, meter=None, energy=1.0, verbose=True, name="untitled"):
+    # ---- the whole movement, one phrase at a time so it can be paused and resumed
+    @staticmethod
+    def start(form="sonata", tonic=0, mode=1, meter=None, energy=1.0, name="untitled"):
         build, default_meter, _ = FORMS[form]
-        num, den = map(int, (meter or default_meter).split("/"))
+        return dict(form=form, tonic=tonic, mode=mode, meter=meter or default_meter, energy=energy, name=name,
+                    specs=build(mode, energy), done=[])
+
+    def step(self, state, verbose=False, variant=None):
+        """Write the next phrase of the form (restatements come free), then stop.
+
+        With `variant`, write one candidate only (one harmony plan, this composer's drafts), seeded by
+        the variant number, so several machines can each offer a version and the best can be kept."""
+        num, den = map(int, state["meter"].split("/"))
         self.bar = Bar(0, num * 4 * TPQ // den, num, den)
-        done: list[PhraseOut] = []
-        by = {}
-        specs = build(mode, energy)
-        for sp in specs:
+        specs, done, tonic = state["specs"], state["done"], state["tonic"]
+        by = {p.spec.name: p for p in done}
+        wrote = False
+        while len(done) < len(specs):
+            i = len(done)
+            sp = specs[i]
+            if sp.copy is None and wrote:
+                break
+            v = 0 if variant is None else variant
+            random.seed(f"{self.seed}-{i}-{v}")
+            np.random.seed((self.seed * 7919 + i * 131 + v) % 2 ** 32)
             k_tonic = (tonic + sp.key[0]) % 12
             if sp.copy:
                 out = transpose_phrase(by[sp.copy], sp.shift, tonic, sp.key[1])
@@ -406,47 +451,94 @@ class Composer:
                 out.critic = {"restates": sp.copy}
                 out.roman = " | ".join(" ".join(c.name for c in b) for b in out.chords)
             else:
-                to = sp.to or sp.key
-                rel_to = ((to[0] - sp.key[0]) % 12, to[1])
-                seed = given = None
-                if sp.opening:
-                    src = by[sp.opening]
-                    keep = 2 if sp.bars >= 4 else 1
-                    given = copy.deepcopy(src.notes[:keep])
-                    seed = [c for c in src.plan if c.bar < keep]
-                reused = any(x.copy == sp.name or x.opening == sp.name for x in specs)
-                best = None
-                for _ in range(1 if self.drafts == 1 else 4 if reused else 3):     # fresh harmony if the phrase disappoints
-                    pl = self.plan.phrase(sp.key[1], f"{num}/{den}", sp.bars, sp.cad, rel_to, sp.tonic_start, seed_chords=seed)
-                    chords = [[] for _ in range(sp.bars)]
-                    for c in pl:
-                        t = (k_tonic + c.key[0]) % 12
-                        chords[c.bar].append(Chord(c.pos, t, c.key[1], (t + c.chord[0]) % 12, c.chord[1], (t + c.chord[2]) % 12))
-                    dn = self.texture(sp.bars, sp.busy, sp.cad)
-                    if given:                            # an answering phrase keeps its partner's texture
-                        dn[:-1] = by[sp.opening].rates[: len(dn) - 1]
-                    ds = []
-                    for _ in range(2 if reused and self.drafts > 1 else 1):
-                        ds += self.draft(self.context(done, by.get(sp.theme)), chords, dn, sp.cad, given or [])
-                    for n, lp in ds:
-                        sc, why = self.judge(n, chords, sp.cad, lp, k_tonic, sp.key[1])
-                        if sc > -50 and (best is None or sc > best[0]):
-                            best = (sc, why, n, chords, dn, pl)
-                    if best and best[0] > 0.6:
-                        break
-                if best is None:
-                    raise RuntimeError(f"could not write {sp.name}")
-                sc, why, n, chords, dn, pl = best
-                out = PhraseOut(sp, chords, n, dn, sp.cad, describe(pl), {"score": round(float(sc), 2), **why})
-                out.plan = pl
+                out = self.write(sp, k_tonic, by, done, specs, tries=1 if variant is not None else None)
+                wrote = True
             done.append(out)
             by[sp.name] = out
             if verbose:
                 print(f"{sp.name:5s} {T.key_name(k_tonic, sp.key[1]):9s} {sp.bars}b {out.cad:4s} {out.roman}\n      {out.critic}", flush=True)
-        self.close(done[-1], tonic, mode)
-        s = to_score(done, self.bar, (tonic, mode))
-        s.name = name
+        return len(done) == len(specs)
+
+    def write(self, sp, k_tonic, by, done, specs, tries=None):
+        num, den = self.bar.num, self.bar.den
+        to = sp.to or sp.key
+        rel_to = ((to[0] - sp.key[0]) % 12, to[1])
+        seed = given = None
+        if sp.opening:
+            src = by[sp.opening]
+            keep = 2 if sp.bars >= 4 else 1
+            given = copy.deepcopy(src.notes[:keep])
+            seed = [c for c in src.plan if c.bar < keep]
+        reused = any(x.copy == sp.name or x.opening == sp.name for x in specs)
+        best = None
+        for _ in range(tries or (1 if self.drafts == 1 else 4 if reused else 3)):   # fresh harmony if the phrase disappoints
+            t0 = time.time()
+            pl = self.plan.phrase(sp.key[1], f"{num}/{den}", sp.bars, sp.cad, rel_to, sp.tonic_start,
+                                  style=f"beethoven_{self.period}", seed_chords=seed)
+            self.timing["plan"] += time.time() - t0
+            chords = [[] for _ in range(sp.bars)]
+            for c in pl:
+                t = (k_tonic + c.key[0]) % 12
+                chords[c.bar].append(Chord(c.pos, t, c.key[1], (t + c.chord[0]) % 12, c.chord[1], (t + c.chord[2]) % 12))
+            dn = self.texture(sp.bars, sp.busy, sp.cad)
+            if given:                            # an answering phrase keeps its partner's texture
+                dn[:-1] = by[sp.opening].rates[: len(dn) - 1]
+            ds = []
+            t0 = time.time()
+            for _ in range(2 if reused and self.drafts > 1 else 1):
+                ds += self.draft(self.context(done, by.get(sp.theme)), chords, dn, sp.cad, given or [])
+            t1 = time.time()
+            self.timing["draft"] += t1 - t0
+            for n, lp in ds:
+                sc, why = self.judge(n, chords, sp.cad, lp, k_tonic, sp.key[1])
+                if sc > -50 and (best is None or sc > best[0]):
+                    best = (sc, why, n, chords, dn, pl)
+            self.timing["judge"] += time.time() - t1
+            if best and best[0] > 0.6:
+                break
+        if best is None:
+            raise RuntimeError(f"could not write {sp.name}")
+        sc, why, n, chords, dn, pl = best
+        out = PhraseOut(sp, chords, n, dn, sp.cad, describe(pl), {"score": round(float(sc), 2), **why})
+        out.plan = pl
+        return out
+
+    def finish(self, state):
+        done = state["done"]
+        self.close(done[-1], state["tonic"], state["mode"])
+        s = to_score(done, self.bar, (state["tonic"], state["mode"]))
+        s.name = state["name"]
         return s, done
+
+    def compose(self, form="sonata", tonic=0, mode=1, meter=None, energy=1.0, verbose=True, name="untitled"):
+        state = self.start(form, tonic, mode, meter, energy, name)
+        while not self.step(state, verbose):
+            pass
+        return self.finish(state)
+
+
+# ---------------------------------------------------------------- saving work in progress (the web service is stateless)
+def dump_state(state) -> dict:
+    ph = []
+    for p in state["done"]:
+        ph.append(dict(
+            name=p.spec.name, cad=p.cad, roman=p.roman, critic=p.critic, rates=[list(r) for r in p.rates],
+            chords=[[[c.on, c.tonic, c.mode, c.root, c.ctype, c.bass] for c in b] for b in p.chords],
+            notes=[[[n.on, n.dur, n.pitch, n.hand] for n in b] for b in p.notes],
+            plan=[[c.bar, c.pos, list(c.key), list(c.chord)] for c in getattr(p, "plan", None) or []]))
+    return {k: v for k, v in state.items() if k not in ("specs", "done")} | {"done": ph}
+
+
+def load_state(d) -> dict:
+    specs = FORMS[d["form"]][0](d["mode"], d["energy"])
+    by = {sp.name: sp for sp in specs}
+    done = []
+    for p in d["done"]:
+        q = PhraseOut(by[p["name"]], [[Chord(*c) for c in b] for b in p["chords"]], [[Note(*n) for n in b] for b in p["notes"]],
+                      [tuple(r) for r in p["rates"]], p["cad"], p["roman"], p["critic"])
+        q.plan = [PlanChord(c[0], c[1], tuple(c[2]), tuple(c[3])) for c in p["plan"]]
+        done.append(q)
+    return {k: v for k, v in d.items() if k != "done"} | {"specs": specs, "done": done}
 
 
 def release(bars, chords, length, hang=TPQ):

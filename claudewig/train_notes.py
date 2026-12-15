@@ -1,5 +1,9 @@
 """Train the note model on all annotated composers, weighted 3:1 towards Beethoven.
 
+Each window starts with its style: Beethoven's early, middle or late period, or another composer
+group. The 38 sonata movements without human analysis take part with automatic labels (labeller.py)
+at 0.7 weight.
+
 Validation loss bottoms out near step 3000, after which the model starts to memorise; the best
 checkpoint is the one kept. Fine-tuning it on Beethoven alone (--steps 0 --finetune N --init ...) was
 tried and made held-out loss worse, so the released settings skip it.
@@ -14,12 +18,12 @@ import time
 import numpy as np
 import torch
 import torch.nn.functional as F
-from .corpus import ROOT, load_all
+from .corpus import AUTO, ROOT, load_all
 from .model import Config, Transformer, device
 from .tokens import V, encode, shift_map, style_of
 
 HELD_OUT = {"01-1", "08-2", "14-1", "17-3", "21-1", "23-1", "25-1", "30-1"}
-WEIGHT = {"beethoven": 3.0, "classical": 1.2, "baroque": 0.5, "romantic": 0.6, "quartet": 0.25}
+WEIGHT = {"beethoven_early": 3.0, "beethoven_middle": 3.0, "beethoven_late": 3.0, "classical": 1.2, "baroque": 0.5, "romantic": 0.6, "quartet": 0.25}
 
 
 def is_held_out(s):
@@ -46,10 +50,10 @@ def main():
     train, val = [], []
     for s in load_all():
         t, bars = encode(s)
-        (val if is_held_out(s) else train).append((np.array(t), np.array(bars), style_of(s.corpus)))
+        (val if is_held_out(s) else train).append((np.array(t), np.array(bars), style_of(s.corpus, s.name), s.corpus))
     maps = np.stack([shift_map(k) for k in range(-5, 7)])
-    pw = np.array([len(t) * WEIGHT[c] for t, _, c in train], float)
-    bw = np.array([len(t) * (c == "beethoven") for t, _, c in train], float)
+    pw = np.array([len(t) * WEIGHT[c] * (0.7 if src == AUTO else 1) for t, _, c, src in train], float)
+    bw = np.array([len(t) * c.startswith("beethoven") for t, _, c, _ in train], float)
     pw, bw = pw / pw.sum(), bw / bw.sum()
     L = a.ctx
 
@@ -65,7 +69,7 @@ def main():
         x = np.stack([maps[rng.integers(12)][window(*train[i][:2])] for i in idx])
         return torch.from_numpy(x).to(dev)
 
-    vw = [window(t, b, int(st)) for t, b, _ in val for st in b[::24] if len(t) - st > 200]
+    vw = [window(t, b, int(st)) for t, b, *_ in val for st in b[::24] if len(t) - st > 200]
     vw = torch.from_numpy(np.stack(vw))
     model = Transformer(Config(V, a.d, a.layers, max(1, a.d // 64), L, a.drop)).to(dev)
     if a.init:

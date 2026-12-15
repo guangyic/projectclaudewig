@@ -8,8 +8,8 @@ import bisect
 from collections import defaultdict
 import json
 import numpy as np
-from .corpus import ROOT, TPQ, Score, load_all
-from .tokens import RATES, hand_rates
+from .corpus import BEETHOVEN, ROOT, TPQ, Score, load_all
+from .tokens import RATES, hand_rates, period_of
 
 
 def bar_lists(s: Score):
@@ -63,11 +63,17 @@ def phrases(s: Score):
             yield p, s.bars[a:z + 1], B[a:z + 1]
 
 
-def measure():
-    rows = [m for s in load_all(["beethoven_piano_sonatas"]) for _, _, b in phrases(s) if (m := surface(b))]
+def sonatas(period=None):
+    """Beethoven's sonata movements, human-annotated and automatically labelled, optionally of one period."""
+    return [s for s in load_all(BEETHOVEN) if period is None or period_of(s.name) == period]
+
+
+def measure(period=None):
+    rows = [m for s in sonatas(period) for _, _, b in phrases(s) if (m := surface(b))]
     out = {k: [float(np.percentile([r[k] for r in rows], q)) for q in (5, 20, 50, 80, 95)] for k in rows[0]}
-    (ROOT / "results").mkdir(exist_ok=True)
-    (ROOT / "results/norms.json").write_text(json.dumps(out, indent=1))
+    if period is None:
+        (ROOT / "results").mkdir(exist_ok=True)
+        (ROOT / "results/norms.json").write_text(json.dumps(out, indent=1))
     return out
 
 
@@ -86,10 +92,10 @@ def oddness(m: dict, norms: dict) -> dict:
     return out
 
 
-def textures():
+def textures(period=None):
     """Bar-by-bar (right, left) activity of every real phrase, as templates for new ones."""
     out = []
-    for s in load_all(["beethoven_piano_sonatas"]):
+    for s in sonatas(period):
         for p, bars, B in phrases(s):
             r = [hand_rates(b, x.length) for b, x in zip(B, bars)]
             busy = np.mean([RATES[a] + RATES[b] for a, b in r])

@@ -7,3 +7,8 @@ __pycache__/
 *.sf2
 *.wav
 output/*.pkl
+web/claudewig/
+web/assets/
+web/.vercel
+web/.env*
+/assets/

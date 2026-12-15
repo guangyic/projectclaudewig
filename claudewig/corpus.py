@@ -14,7 +14,9 @@ from . import theory as T
 TPQ = 24
 ROOT = Path(__file__).resolve().parent.parent
 RAW, CACHE = ROOT / "data/raw", ROOT / "data/cache"
-PIANO = ["beethoven_piano_sonatas", "mozart_piano_sonatas", "kozeluh_sonatas", "jc_bach_sonatas",
+AUTO = "beethoven_auto"             # movements labelled by labeller.py, not by people
+BEETHOVEN = ["beethoven_piano_sonatas", AUTO]
+PIANO = ["beethoven_piano_sonatas", AUTO, "mozart_piano_sonatas", "kozeluh_sonatas", "jc_bach_sonatas",
          "wf_bach_sonatas", "cpe_bach_keyboard", "scarlatti_sonatas", "bach_en_fr_suites", "handel_keyboard",
          "couperin_clavecin", "chopin_mazurkas", "schumann_kinderszenen", "grieg_lyric_pieces",
          "tchaikovsky_seasons", "dvorak_silhouettes", "liszt_pelerinage", "medtner_tales"]
@@ -83,12 +85,7 @@ def _t(x) -> int:
     return round(Fraction(x) * TPQ)
 
 
-def load_score(corpus: str, name: str) -> Score:
-    base = RAW / corpus
-    meas = _rows(base / "measures" / f"{name}.measures.tsv")
-    harm = _rows(base / "harmonies" / f"{name}.harmonies.tsv")
-    nts = _rows(base / "notes" / f"{name}.notes.tsv")
-
+def read_bars(meas) -> list[Bar]:
     bars: list[Bar] = []
     for m in meas:
         if not m["quarterbeats"]:
@@ -101,7 +98,11 @@ def load_score(corpus: str, name: str) -> Score:
         else:
             bars.append(Bar(on - off, off + act, num, den))
     bars.sort(key=lambda b: b.on)
+    return bars
 
+
+
+def read_notes(nts) -> list[Note]:
     notes: list[Note] = []
     sounding: dict[tuple, Note] = {}
     rows = [r for r in nts if r["quarterbeats"] and not r.get("gracenote") and r.get("midi")]
@@ -123,6 +124,16 @@ def load_score(corpus: str, name: str) -> Score:
         if k not in best or n.dur > best[k].dur:
             best[k] = n
     notes = sorted(best.values(), key=lambda n: (n.on, n.pitch))
+    return notes
+
+
+def load_score(corpus: str, name: str) -> Score:
+    base = RAW / corpus
+    meas = _rows(base / "measures" / f"{name}.measures.tsv")
+    harm = _rows(base / "harmonies" / f"{name}.harmonies.tsv")
+    nts = _rows(base / "notes" / f"{name}.notes.tsv")
+
+    bars, notes = read_bars(meas), read_notes(nts)
 
     home = T.parse_note(next(h["globalkey"] for h in harm if h["globalkey"]))
     chords, phrases, start = [], [], None
@@ -167,6 +178,8 @@ def load_all(corpora=None, verbose=True) -> list[Score]:
     out = []
     for c in corpora or PIANO + QUARTETS:
         pk = CACHE / f"{c}.pkl"
+        if c == AUTO and not pk.exists():
+            continue
         if not pk.exists():
             scores, bad = [], []
             for f in sorted((RAW / c / "harmonies").glob("*.harmonies.tsv")):
