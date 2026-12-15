@@ -39,10 +39,10 @@ Before getting into the music, here's how much the ground has moved under a proj
 | **Memory** | 100 tokens of context | 1,024 musical events, with every one visible at once |
 | **Music library** | music21 4.1.0 | music21 9, mido, soundfile |
 | **Training data** | A handful of Beethoven MIDI files per run, no labels | All 32 sonatas, plus 740 scores with every chord, phrase and cadence labelled by music theorists, plus 655 recorded performances lined up note by note |
-| **Hardware** | My laptop's CPU, 4 to 60 seconds an epoch, 700 epochs | The GPU built into an Apple M4 Pro: about an hour to train everything |
+| **Hardware** | CPU only, on my Mac and a Windows PC: 4 to 60 seconds an epoch, 700 epochs | The GPU built into an Apple M4 Pro: a little over an hour to train all four networks |
 | **Music theory** | Random chord per bar | Learned from analysed scores: planned harmony, cadences, modulations, form |
-| **Quality control** | Remove repeated notes | 8 to 12 drafts a phrase, judged by a critic against habits measured in real Beethoven |
-| **Playback** | MuseScore 2.1 / PyGame MIDI, every note the same volume and dead on the beat | A model of real pianists' timing, dynamics and pedalling, recorded on a sampled Yamaha grand |
+| **Quality control** | Remove repeated notes | 8 drafts a phrase for the website, 12 for the sonata, judged by a critic against habits measured in real Beethoven |
+| **Playback** | MuseScore 2.1 / PyGame MIDI, every note the same volume and dead on the beat | A model of real pianists' timing, dynamics and pedalling, recorded on a sampled Yamaha C5 grand |
 | **Longest piece** | 24 bars | A three-movement, 25-minute sonata |
 | **Sharing** | SoundCloud | A website anyone can use, and this page |
 | **Who wrote the code** | Me, with Stack Overflow and the Keras docs | Claude, with me setting the direction |
@@ -278,7 +278,7 @@ Beethoven's *Appassionata*, moved to C minor, and let it write the notes: three 
 * **The long argument.** Phrases are convincing; whole movements less so. Beethoven's developments take a motif
   apart and rebuild it. Claudewig restates and modulates.
 * **Phrase rhythm.** Every phrase is 4 or 8 bars. Only a third of Beethoven's are; he stretches, overlaps and interrupts them.
-* **The late style.** Only 16 late-period movements exist, so the late model has the least to learn from, and fugues,
+* **The late style.** Only 16 late-period movements exist, so the late style has the least to learn from, and fugues,
   trills and variation sets are beyond it.
 * **A listening test.** The John Smith test from 2017 is still the one that counts.
 

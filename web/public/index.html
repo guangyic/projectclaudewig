@@ -132,19 +132,19 @@
   </section>
 
   <div class="section-head"><span class="numeral">III</span><div><h2>How it works</h2>
-    <p>Five models in a row, each trained on Beethoven or on pianists playing him.</p></div></div>
+    <p>Five steps, each learned from Beethoven's scores or from pianists playing them.</p></div></div>
   <section class="card how">
     <ol class="steps">
       <li><b>Form.</b> A movement is laid out as phrases with keys and cadences: exposition, development and
         recapitulation for a first movement, a song form for the slow movement, minuet or scherzo and trio for the third.</li>
       <li><b>Harmony.</b> A small transformer, trained on chord progressions that music theorists labelled by hand, plans each
         phrase's chords. A plan is only accepted if it ends on the cadence and in the key the form asks for.</li>
-      <li><b>Notes.</b> A 14-million-parameter transformer writes eight drafts of each phrase over that harmony. It has
-        learned each period separately.</li>
+      <li><b>Notes.</b> A 14-million-parameter transformer writes eight drafts of each phrase over that harmony. It is
+        one model, told which period it is writing in.</li>
       <li><b>Critic.</b> Each draft is measured against the habits of real phrases from the same period (steps and leaps,
         repetition, voicing, spacing) and the best one is kept. Dull is penalised as much as chaotic.</li>
       <li><b>Performance.</b> A recurrent network trained on 655 recorded performances adds rubato, dynamics, voicing and
-        pedalling, and a sampled Yamaha grand plays it.</li>
+        pedalling, and a sampled Yamaha C5 grand plays it.</li>
     </ol>
     <div class="origin"><p>It began in 2017 as <a href="https://guangyic.github.io/projectludwig/">Project Ludwig</a>, a data science capstone.
       Here is what that network made, played on the same piano:</p>

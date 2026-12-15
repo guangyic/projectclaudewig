@@ -20,7 +20,7 @@ Science capstone, which asked: *can a machine learn to compose like the musical 
 | Style | one Beethoven | early (Sonatas 1–15), middle (16–27) and late (28–32) Beethoven, chosen per piece |
 | Model | 3-layer LSTM, 100-token memory | 14M-parameter transformer, 1,024-token memory, told the harmony and distance to the cadence |
 | Form | 24 unrelated bars | sonata, adagio or minuet, with themes that return and change key |
-| Quality control | remove repeated notes | 12 or more drafts a phrase, judged against habits measured in real Beethoven |
+| Quality control | remove repeated notes | 8 to 12 drafts a phrase (8 for the website's library, 12 for the grand sonata), judged against habits measured in real Beethoven |
 | Performance | every note equally loud and exactly on the beat | timing, dynamics, articulation and pedal learned from 655 recorded performances |
 | Sound | MIDI | Yamaha C5 sampled at 16 velocities, with dampers, string resonance and a hall |
 
@@ -31,7 +31,7 @@ Science capstone, which asked: *can a machine learn to compose like the musical 
    ▼
  harmony         planner.py      "8 bars, C minor → E♭ major, half cadence"  →  i | [III:] V43 | I | V65 | I | vi | ii6 | V
    ▼
- notes           model.py        transformer writes 12-24 drafts of each phrase over that harmony
+ notes           model.py        transformer writes 8-24 drafts of each phrase over that harmony
    ▼
  critic          norms.py        keeps the draft that behaves most like Beethoven: not too wild, not too dull
    ▼
