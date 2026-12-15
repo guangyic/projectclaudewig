@@ -18,10 +18,12 @@ on my laptop while I set the direction. Hence the name: **Claude** + Lud**wig**.
 right.
 
 The question is the same one I asked in 2017:
-1. Can a machine learn to compose like the musical giants of the past?
 
-But nine years on I can ask it more precisely:
-2. Can it learn how Beethoven's *style changed* across his early, middle and late sonatas?
+> **Can a machine learn to compose like the musical giants of the past?**
+
+But nine years on, I can ask it more precisely:
+
+> **Can it learn how Beethoven's *style changed* across his early, middle and late sonatas?**
 
 ---
 
