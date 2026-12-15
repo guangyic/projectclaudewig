@@ -35,7 +35,7 @@ def realise(comp: Composer, perf: Performer, out: Path, form, key, seed=0, bpm=N
     if audio:
         render(notes, pedal, out / f"{stem}.wav")
     (out / f"{stem}.json").write_text(json.dumps(dict(
-        title=title, form=form, seed=seed, bpm=bpm, pianist_style=perf.meta[st][0], seconds=round(notes[-1][1], 1),
+        title=title, form=form, seed=seed, bpm=bpm, interpretation=st, seconds=round(notes[-1][1], 1),
         phrases=[dict(name=q.spec.name, bars=len(q.notes), cadence=q.cad, harmony=q.roman, critic=q.critic) for q in ph]), indent=1))
     return s, ph, out / stem
 

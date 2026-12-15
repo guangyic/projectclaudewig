@@ -1,4 +1,8 @@
-"""Train the note model: all annotated composers, weighted towards Beethoven, then Beethoven only.
+"""Train the note model on all annotated composers, weighted 3:1 towards Beethoven.
+
+Validation loss bottoms out near step 3000, after which the model starts to memorise; the best
+checkpoint is the one kept. Fine-tuning it on Beethoven alone (--steps 0 --finetune N --init ...) was
+tried and made held-out loss worse, so the released settings skip it.
 
 Every window is transposed at random by -5..+6 semitones. Whole Beethoven movements are held out.
 """
@@ -25,13 +29,15 @@ def is_held_out(s):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--steps", type=int, default=6700)
-    ap.add_argument("--finetune", type=int, default=1300)
+    ap.add_argument("--finetune", type=int, default=0)
     ap.add_argument("--batch", type=int, default=16)
     ap.add_argument("--lr", type=float, default=6e-4)
     ap.add_argument("--d", type=int, default=384)
     ap.add_argument("--layers", type=int, default=8)
     ap.add_argument("--ctx", type=int, default=1024)
     ap.add_argument("--drop", type=float, default=0.15)
+    ap.add_argument("--init", help="start from this checkpoint (use with --steps 0 to fine-tune)")
+    ap.add_argument("--every", type=int, default=500, help="validate this often; the best checkpoint is kept")
     ap.add_argument("--out", default="notes")
     a = ap.parse_args()
     dev = device()
@@ -62,6 +68,8 @@ def main():
     vw = [window(t, b, int(st)) for t, b, _ in val for st in b[::24] if len(t) - st > 200]
     vw = torch.from_numpy(np.stack(vw))
     model = Transformer(Config(V, a.d, a.layers, max(1, a.d // 64), L, a.drop)).to(dev)
+    if a.init:
+        model.load_state_dict({k: v.float() for k, v in torch.load(a.init, map_location="cpu", weights_only=True)["state"].items()})
     n = sum(p.numel() for p in model.parameters())
     print(f"{n/1e6:.1f}M params, {len(train)} train / {len(val)} val pieces, {len(vw)} val windows", flush=True)
     opt = torch.optim.AdamW(model.parameters(), lr=a.lr, betas=(0.9, 0.95), weight_decay=0.05)
@@ -96,10 +104,10 @@ def main():
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         opt.step()
         acc.append(loss.detach())
-        if step % 50 == 49 and step < 200 or step % 500 == 499 or step == total - 1:
+        if step % 50 == 49 and step < 200 or step % a.every == a.every - 1 or step == total - 1:
             tr = torch.stack(acc).mean().item()
             acc = []
-            v = evaluate() if step % 500 == 499 or step == total - 1 else None
+            v = evaluate() if step % a.every == a.every - 1 or step == total - 1 else None
             print(f"{step+1:6d} {'ft' if ft else 'pre'} train {tr:.4f} val {v if v is None else round(v, 4)} {time.time()-t0:.0f}s", flush=True)
             if v is not None:
                 log.append(dict(step=step + 1, finetune=ft, train=tr, val=v))

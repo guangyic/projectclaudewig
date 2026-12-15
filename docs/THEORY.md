@@ -13,7 +13,7 @@ Regenerate with `python -m claudewig.analysis` and `python -m claudewig.figures`
 * Inversions have jobs. V2 has the chordal seventh in the bass, which must fall, so it goes to I6 (55%).
 * Grouped by function, a dominant chord moves to a tonic chord 55% of the time and *backwards* to a pre-dominant only 4%.
 
-2017's Ludwig drew a random chord for each bar, so none of this pull existed. It is the main reason that music wandered.
+2017's Ludwig drew a random chord for each bar, so none of this pull existed. That is a big part of why its music wandered.
 
 ## Chord phrases
 

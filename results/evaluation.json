@@ -1,0 +1,192 @@
+{
+ "held-out Beethoven": {
+  "pieces": 6,
+  "windows": 316,
+  "in range": 0.896,
+  "by measure": {
+   "melody repeats note": 0.96,
+   "melody steps": 0.77,
+   "melody range": 0.93,
+   "melody variety": 0.85,
+   "rhythm variety": 0.97,
+   "chord thickness RH": 0.97,
+   "chord thickness LH": 0.91,
+   "RH literal repeats": 0.95,
+   "LH literal repeats": 0.89,
+   "hands together": 0.86,
+   "hand distance": 0.88,
+   "melody height": 0.82
+  },
+  "harmony": {
+   "chord_tone_strong": 0.914,
+   "scale_or_chord": 0.981,
+   "bass_matches": 0.768,
+   "span_over_tenth": 0.001,
+   "chord_tone_weak": 0.859,
+   "parallel_5_8": 0.056,
+   "melodic_step": 0.315,
+   "melodic_leap_gt8ve": 0.031,
+   "dissonance_resolved_by_step": 0.762
+  },
+  "longest melodic match (notes)": [
+   13,
+   9,
+   25,
+   23,
+   16,
+   8
+  ],
+  "melodic match sources": [
+   "bach_en_fr_suites/BWV811_07_Gavotte_II",
+   "kozeluh_sonatas/10op08no2c",
+   "scarlatti_sonatas/K012",
+   "cpe_bach_keyboard/wq56n04b",
+   "jc_bach_sonatas/wa12op17no6c_Prestissimo",
+   "kozeluh_sonatas/26op26no2b"
+  ],
+  "longest full-texture match (events)": [
+   1,
+   1,
+   11,
+   23,
+   12,
+   10
+  ]
+ },
+ "Claudewig": {
+  "pieces": 6,
+  "windows": 104,
+  "in range": 0.968,
+  "by measure": {
+   "melody repeats note": 0.98,
+   "melody steps": 0.95,
+   "melody range": 0.98,
+   "melody variety": 0.89,
+   "rhythm variety": 1.0,
+   "chord thickness RH": 0.99,
+   "chord thickness LH": 0.96,
+   "RH literal repeats": 0.98,
+   "LH literal repeats": 0.95,
+   "hands together": 1.0,
+   "hand distance": 0.96,
+   "melody height": 0.96
+  },
+  "harmony": {
+   "chord_tone_strong": 0.964,
+   "scale_or_chord": 0.997,
+   "span_over_tenth": 0.0,
+   "bass_matches": 0.971,
+   "chord_tone_weak": 0.705,
+   "parallel_5_8": 0.058,
+   "melodic_step": 0.448,
+   "melodic_leap_gt8ve": 0.014,
+   "dissonance_resolved_by_step": 0.872
+  },
+  "longest melodic match (notes)": [
+   16,
+   9,
+   10,
+   10,
+   13,
+   12
+  ],
+  "melodic match sources": [
+   "beethoven_piano_sonatas/24-1",
+   "mozart_piano_sonatas/K284-1",
+   "ABC/n07op59-1_01",
+   "cpe_bach_keyboard/wq50n03a",
+   "ABC/n08op59-2_02",
+   "ABC/n02op18-2_01"
+  ],
+  "longest full-texture match (events)": [
+   11,
+   1,
+   1,
+   9,
+   12,
+   10
+  ]
+ },
+ "Claudewig, no theory steering or critic": {
+  "pieces": 6,
+  "windows": 104,
+  "in range": 0.795,
+  "by measure": {
+   "melody repeats note": 0.5,
+   "melody steps": 0.85,
+   "melody range": 0.78,
+   "melody variety": 0.88,
+   "rhythm variety": 1.0,
+   "chord thickness RH": 0.68,
+   "chord thickness LH": 0.88,
+   "RH literal repeats": 0.76,
+   "LH literal repeats": 0.87,
+   "hands together": 0.98,
+   "hand distance": 0.69,
+   "melody height": 0.67
+  },
+  "harmony": {
+   "chord_tone_strong": 0.9,
+   "scale_or_chord": 0.993,
+   "bass_matches": 0.73,
+   "chord_tone_weak": 0.82,
+   "span_over_tenth": 0.0,
+   "parallel_5_8": 0.125,
+   "melodic_step": 0.219,
+   "melodic_leap_gt8ve": 0.016,
+   "dissonance_resolved_by_step": 0.688
+  },
+  "longest melodic match (notes)": [
+   10,
+   10,
+   9,
+   9,
+   11,
+   9
+  ],
+  "melodic match sources": [
+   "mozart_piano_sonatas/K533-1",
+   "mozart_piano_sonatas/K283-3",
+   "ABC/n12op127_01",
+   "bach_en_fr_suites/BWV810_01_Prelude",
+   "liszt_pelerinage/160.01_Chapelle_de_Guillaume_Tell",
+   "kozeluh_sonatas/25op26no1a"
+  ],
+  "longest full-texture match (events)": [
+   9,
+   10,
+   1,
+   8,
+   7,
+   1
+  ]
+ },
+ "Ludwig 2017": {
+  "pieces": 1,
+  "windows": 6,
+  "in range": 0.694,
+  "by measure": {
+   "melody repeats note": 1.0,
+   "melody steps": 1.0,
+   "melody range": 0.0,
+   "melody variety": 0.0,
+   "rhythm variety": 1.0,
+   "chord thickness RH": 1.0,
+   "chord thickness LH": 0.67,
+   "RH literal repeats": 1.0,
+   "LH literal repeats": 1.0,
+   "hands together": 0.0,
+   "hand distance": 0.83,
+   "melody height": 0.83
+  },
+  "longest melodic match (notes)": [
+   7
+  ],
+  "melodic match sources": [
+   "beethoven_piano_sonatas/21-3"
+  ],
+  "longest full-texture match (events)": [
+   7
+  ]
+ }
+}

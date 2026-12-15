@@ -7,3 +7,4 @@ soundfile
 matplotlib
 music21>=9
 pytest
+h5py          # only for scripts/ludwig2017.py

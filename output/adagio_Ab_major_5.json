@@ -1,0 +1,101 @@
+{
+ "title": "Adagio in Ab major",
+ "form": "adagio",
+ "seed": 5,
+ "bpm": 50,
+ "interpretation": 165,
+ "seconds": 116.1,
+ "phrases": [
+  {
+   "name": "A1",
+   "bars": 4,
+   "cadence": "HC",
+   "harmony": "| I | vi | II | V",
+   "critic": {
+    "score": 0.65,
+    "chord thickness LH": 0.35,
+    "cadence": 1.0,
+    "logprob": -0.41
+   }
+  },
+  {
+   "name": "A2",
+   "bars": 4,
+   "cadence": "PAC",
+   "harmony": "| I | vi | ii6 V7 | I",
+   "critic": {
+    "score": 0.71,
+    "too erratic": 0.243,
+    "rhythm variety": 0.044,
+    "cadence": 1.0,
+    "logprob": -0.546
+   }
+  },
+  {
+   "name": "B1",
+   "bars": 4,
+   "cadence": "HC",
+   "harmony": "| i | VI | Ger6 | V",
+   "critic": {
+    "score": 0.84,
+    "melody steps": 0.156,
+    "cadence": 1.0,
+    "logprob": -0.426
+   }
+  },
+  {
+   "name": "B2",
+   "bars": 4,
+   "cadence": "PAC",
+   "harmony": "| i | VI | iio6 V7 | i",
+   "critic": {
+    "score": 0.44,
+    "melody steps": 0.348,
+    "melody range": 0.21,
+    "cadence": 1.0,
+    "logprob": -0.48
+   }
+  },
+  {
+   "name": "B3",
+   "bars": 4,
+   "cadence": "HC",
+   "harmony": "| i | [bIII:] V2 | I6 II | V",
+   "critic": {
+    "score": 1.0,
+    "cadence": 1.0,
+    "logprob": -0.252
+   }
+  },
+  {
+   "name": "A3",
+   "bars": 4,
+   "cadence": "HC",
+   "harmony": "I | vi | II | V",
+   "critic": {
+    "restates": "A1"
+   }
+  },
+  {
+   "name": "A4",
+   "bars": 4,
+   "cadence": "PAC",
+   "harmony": "I | vi | ii6 V7 | I",
+   "critic": {
+    "restates": "A2"
+   }
+  },
+  {
+   "name": "CODA",
+   "bars": 4,
+   "cadence": "PAC",
+   "harmony": "| I V43 I6 | V43 V6 I | ii6 V V7 | I",
+   "critic": {
+    "score": 0.76,
+    "too erratic": 0.24,
+    "cadence": 1.0,
+    "logprob": -0.545
+   }
+  }
+ ]
+}

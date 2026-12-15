@@ -1,0 +1,223 @@
+{
+ "title": "Sonata in C minor",
+ "form": "sonata",
+ "seed": 2,
+ "bpm": 132,
+ "interpretation": 178,
+ "seconds": 176.4,
+ "phrases": [
+  {
+   "name": "P1",
+   "bars": 4,
+   "cadence": "HC",
+   "harmony": "| i V7 | i6 i | V65 i | V",
+   "critic": {
+    "score": 0.4,
+    "parallel 5ths/8ves": 0.385,
+    "too erratic": 0.128,
+    "hands together": 0.092,
+    "cadence": 1.0,
+    "logprob": -0.526
+   }
+  },
+  {
+   "name": "P2",
+   "bars": 4,
+   "cadence": "PAC",
+   "harmony": "| i V7 | i6 i | iio6 V7 | i",
+   "critic": {
+    "score": 0.93,
+    "leaps over an octave": 0.062,
+    "melody steps": 0.006,
+    "hand distance": 0.006,
+    "cadence": 1.0,
+    "logprob": -0.468
+   }
+  },
+  {
+   "name": "TR",
+   "bars": 8,
+   "cadence": "HC",
+   "harmony": "| i V43 | i V6 | i V6 | i [iv:] #ivo7 | V V65 | i V | i VI6 | [bIII:] V",
+   "critic": {
+    "score": 0.46,
+    "bass follows plan": 0.1,
+    "parallel 5ths/8ves": 0.075,
+    "leaps over an octave": 0.047,
+    "melody repeats note": 0.014,
+    "RH literal repeats": 0.021,
+    "LH literal repeats": 0.02,
+    "hand distance": 0.265,
+    "cadence": 1.0,
+    "logprob": -0.337
+   }
+  },
+  {
+   "name": "S1",
+   "bars": 4,
+   "cadence": "HC",
+   "harmony": "| I V43 | I V6 | I I6 | IV ii6 V",
+   "critic": {
+    "score": 0.89,
+    "melody variety": 0.029,
+    "rhythm variety": 0.022,
+    "chord thickness RH": 0.008,
+    "chord thickness LH": 0.021,
+    "RH literal repeats": 0.03,
+    "cadence": 1.0,
+    "logprob": -0.307
+   }
+  },
+  {
+   "name": "S2",
+   "bars": 4,
+   "cadence": "PAC",
+   "harmony": "| I V43 | I V6 | I V | I",
+   "critic": {
+    "score": 0.67,
+    "melody steps": 0.279,
+    "hand distance": 0.054,
+    "cadence": 1.0,
+    "logprob": -0.39
+   }
+  },
+  {
+   "name": "S3",
+   "bars": 8,
+   "cadence": "PAC",
+   "harmony": "| I V7 | I IV | I6 IVM7 | I64 vi | I64 IV | I6 IV | V V7 | I",
+   "critic": {
+    "score": 0.93,
+    "melody steps": 0.04,
+    "hands together": 0.029,
+    "cadence": 1.0,
+    "logprob": -0.275
+   }
+  },
+  {
+   "name": "CL",
+   "bars": 4,
+   "cadence": "PAC",
+   "harmony": "| I6 I65 | IV ii7 | V V7 | I",
+   "critic": {
+    "score": 0.68,
+    "strong-beat harmony": 0.026,
+    "melody steps": 0.277,
+    "melody height": 0.014,
+    "cadence": 1.0,
+    "logprob": -0.305
+   }
+  },
+  {
+   "name": "D1",
+   "bars": 4,
+   "cadence": "HC",
+   "harmony": "i V7 | i6 i | V65 i | V",
+   "critic": {
+    "restates": "P1"
+   }
+  },
+  {
+   "name": "D2",
+   "bars": 8,
+   "cadence": "HC",
+   "harmony": "| i | [bIII:] V7 | I | ii6 I6 | V65 I | ii6 V7 vi7 | V II7 | V",
+   "critic": {
+    "score": 0.55,
+    "parallel 5ths/8ves": 0.156,
+    "leaps over an octave": 0.178,
+    "LH literal repeats": 0.013,
+    "register": 0.1,
+    "cadence": 1.0,
+    "logprob": -0.38
+   }
+  },
+  {
+   "name": "D3",
+   "bars": 8,
+   "cadence": "HC",
+   "harmony": "| I I6 | V2 I6 | V6 I | [V:] V43 I6 | V65 I | V65 I | [iii:] V6 i It6 | V",
+   "critic": {
+    "score": 0.99,
+    "RH literal repeats": 0.011,
+    "cadence": 1.0,
+    "logprob": -0.237
+   }
+  },
+  {
+   "name": "R1",
+   "bars": 4,
+   "cadence": "HC",
+   "harmony": "i V7 | i6 i | V65 i | V",
+   "critic": {
+    "restates": "P1"
+   }
+  },
+  {
+   "name": "R2",
+   "bars": 4,
+   "cadence": "PAC",
+   "harmony": "i V7 | i6 i | iio6 V7 | i",
+   "critic": {
+    "restates": "P2"
+   }
+  },
+  {
+   "name": "RT",
+   "bars": 8,
+   "cadence": "HC",
+   "harmony": "| i i2 | VI | VI7 | VI VI7 | VI I43 | iv6 III6 | iio6 ii%43 | V",
+   "critic": {
+    "score": 0.15,
+    "parallel 5ths/8ves": 0.269,
+    "melody range": 0.131,
+    "chord thickness LH": 0.35,
+    "register": 0.1,
+    "cadence": 1.0,
+    "logprob": -0.255
+   }
+  },
+  {
+   "name": "RS1",
+   "bars": 4,
+   "cadence": "HC",
+   "harmony": "i V43 | i V6 | i i6 | iv iio6 V",
+   "critic": {
+    "restates": "S1"
+   }
+  },
+  {
+   "name": "RS2",
+   "bars": 4,
+   "cadence": "PAC",
+   "harmony": "i V43 | i V6 | i V | i",
+   "critic": {
+    "restates": "S2"
+   }
+  },
+  {
+   "name": "RS3",
+   "bars": 8,
+   "cadence": "PAC",
+   "harmony": "i V7 | i iv | i6 iv7 | i64 VI | i64 iv | i6 iv | V V7 | i",
+   "critic": {
+    "restates": "S3"
+   }
+  },
+  {
+   "name": "CODA",
+   "bars": 8,
+   "cadence": "PAC",
+   "harmony": "| i | VI bII6 | #iiio7 iv | I6 iv | I43 iv | #iiio6 iv6 | It6 V | i",
+   "critic": {
+    "score": 0.53,
+    "strong-beat harmony": 0.093,
+    "parallel 5ths/8ves": 0.126,
+    "melody steps": 0.132,
+    "melody variety": 0.117,
+    "cadence": 1.0,
+    "logprob": -0.27
+   }
+  }
+ ]
+}

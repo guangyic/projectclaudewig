@@ -106,14 +106,17 @@ class Performer:
         self.net.eval()
         self.meta = ck["meta"]
 
-    def pianists(self, composer="Beethoven"):
-        return [i for i, m in enumerate(self.meta) if m[1] == composer and m[3]]
+    def pianists(self):
+        """Interpretations the model reproduces best on passages it never trained on (see `calibrate`)."""
+        f = ROOT / "results/pianists.json"
+        return json.loads(f.read_text())["styles"] if f.exists() else calibrate(self)
 
     @torch.no_grad()
-    def play(self, s, bpm, style=None, phrases=None, seed=0, rubato=1.0, dynamics=1.15):
+    def play(self, s, bpm, style=None, phrases=None, seed=0, rubato=1.35, dynamics=1.3):
         """Return (notes [(on, off, pitch, vel)], pedal [(t, value)], beat times) in seconds.
 
-        bpm counts quarter notes. `phrases` holds (start tick, end tick, dyn start, dyn end) shaping long-range dynamics.
+        Predictions vary less than real playing does (velocity spread 0.60 against 0.82 in recordings),
+        so `dynamics` and `rubato` scale the variation back up. bpm counts quarter notes. `phrases` holds (start tick, end tick, dyn start, dyn end) shaping long-range dynamics.
         """
         from .corpus import TPQ
         from .perform_data import nonchord, phrase_rows, score_features
@@ -184,6 +187,27 @@ class Performer:
         end = float(off.max())
         ped.append((end + (1.2 if down else 0.1), 0))
         return list(zip(start.tolist(), off.tolist(), pit.tolist(), vel.round().astype(int).tolist())), sorted(ped), t_beat, style
+
+
+def calibrate(perf, keep=30):
+    D = pickle.loads((CACHE / "performances.pkl").read_bytes())
+    D = [d for d in D if len(d["x"]) > SEG + 8]
+    rows = []
+    for i, d in enumerate(D):
+        c = int(len(d["x"]) * 0.88)
+        x, y, ok = d["x"][c:], d["y"][c:], d["ok"][c:]
+        if d["composer"] != "Beethoven" or not d["pedal"] or ok.sum() < 200:
+            continue
+        with torch.no_grad():
+            p = perf.net(torch.tensor(x)[None], perf.net.style(torch.tensor([i])))[0].numpy()
+        r = [float(np.corrcoef(p[ok, k], y[ok, k])[0, 1]) for k in (0, 3)]
+        if 0.3 < p[ok, 3].std() < 1.1:                        # skip movements that change tempo outright
+            rows.append((sum(r), i, p[ok].std(0)[:4], y[ok].std(0)[:4]))
+    rows.sort(key=lambda t: -t[0])
+    out = dict(styles=[r[1] for r in rows[:keep]], candidates=len(rows),
+               predicted_spread=np.median([r[2] for r in rows], 0).round(2).tolist(), real_spread=np.median([r[3] for r in rows], 0).round(2).tolist())
+    (ROOT / "results/pianists.json").write_text(json.dumps(out))
+    return out["styles"]
 
 
 if __name__ == "__main__":

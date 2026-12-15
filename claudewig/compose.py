@@ -273,7 +273,7 @@ class Composer:
                 elif s["end"]:
                     nxt[i] = ID["BAR"]
             x = torch.tensor(nxt, device=self.dev)[:, None]
-        return [(s["notes"], s["lp"] / max(1, s["k"])) for s in st if s["end"]]
+        return [(release(s["notes"], chords, L), s["lp"] / max(1, s["k"])) for s in st if s["end"]]
 
     def choose(self, r, s, L, push_chord, open_pos, next_bar, bars):
         """Sample one token under the grammar, steering pitch towards the planned harmony."""
@@ -414,7 +414,9 @@ class Composer:
                     keep = 2 if sp.bars >= 4 else 1
                     given = copy.deepcopy(src.notes[:keep])
                     seed = [c for c in src.plan if c.bar < keep]
-                for attempt in range(3):
+                reused = any(x.copy == sp.name or x.opening == sp.name for x in specs)
+                best = None
+                for _ in range(1 if self.drafts == 1 else 4 if reused else 3):     # fresh harmony if the phrase disappoints
                     pl = self.plan.phrase(sp.key[1], f"{num}/{den}", sp.bars, sp.cad, rel_to, sp.tonic_start, seed_chords=seed)
                     chords = [[] for _ in range(sp.bars)]
                     for c in pl:
@@ -423,18 +425,19 @@ class Composer:
                     dn = self.texture(sp.bars, sp.busy, sp.cad)
                     if given:                            # an answering phrase keeps its partner's texture
                         dn[:-1] = by[sp.opening].rates[: len(dn) - 1]
-                    th = by.get(sp.theme)
                     ds = []
-                    reused = any(x.copy == sp.name or x.opening == sp.name for x in specs)
-                    for _ in range(3 if reused else 1):         # themes are heard again, so try harder
-                        ds += self.draft(self.context(done, th), chords, dn, sp.cad, given or [])
-                    ranked = sorted(((*self.judge(n, chords, sp.cad, lp, k_tonic, sp.key[1]), n) for n, lp in ds), key=lambda x: -x[0])
-                    if ranked and ranked[0][0] > -50:
+                    for _ in range(2 if reused and self.drafts > 1 else 1):
+                        ds += self.draft(self.context(done, by.get(sp.theme)), chords, dn, sp.cad, given or [])
+                    for n, lp in ds:
+                        sc, why = self.judge(n, chords, sp.cad, lp, k_tonic, sp.key[1])
+                        if sc > -50 and (best is None or sc > best[0]):
+                            best = (sc, why, n, chords, dn, pl)
+                    if best and best[0] > 0.6:
                         break
-                else:
+                if best is None:
                     raise RuntimeError(f"could not write {sp.name}")
-                sc, why, best = ranked[0]
-                out = PhraseOut(sp, chords, best, dn, sp.cad, describe(pl), {"score": round(float(sc), 2), "of": len(ranked), **why})
+                sc, why, n, chords, dn, pl = best
+                out = PhraseOut(sp, chords, n, dn, sp.cad, describe(pl), {"score": round(float(sc), 2), **why})
                 out.plan = pl
             done.append(out)
             by[sp.name] = out
@@ -444,6 +447,25 @@ class Composer:
         s = to_score(done, self.bar, (tonic, mode))
         s.name = name
         return s, done
+
+
+def release(bars, chords, length, hang=TPQ):
+    """Let go of notes when the harmony leaves them behind.
+
+    A note foreign to the next chord may hang over it as a suspension for up to one beat, and
+    nothing rings past the end of its phrase.
+    """
+    ch = [(b * length + c.on, c.pcs) for b, cs in enumerate(chords) for c in cs]
+    for b, ns in enumerate(bars):
+        for n in ns:
+            on = b * length + n.on
+            end = min(on + n.dur, len(bars) * length)
+            for t, pcs in ch:
+                if on < t < end and n.pitch % 12 not in pcs:
+                    end = min(end, t + hang)
+                    break
+            n.dur = max(1, end - on)
+    return bars
 
 
 def _closing_chord(tonic, mode, top, at, length):

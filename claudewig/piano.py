@@ -103,6 +103,24 @@ def sympathetic(seconds=3.0, seed=5):
     return ir / np.sqrt((ir ** 2).sum(0))
 
 
+def master(x, loud=-17.0, ceiling=0.89, most=6.0):
+    """Set the level by the loud passages rather than one peak, then catch stray peaks with a slow limiter."""
+    sec = x[: len(x) // SR * SR].reshape(-1, SR, 2)
+    rms = 20 * np.log10(np.sqrt((sec ** 2).mean((1, 2))) + 1e-9)
+    gain = 10 ** ((loud - np.percentile(rms, 90)) / 20)
+    gain = min(gain, ceiling / np.abs(x).max() * 10 ** (most / 20))
+    x = x * gain
+    hop = SR // 200
+    pk = np.abs(x).max(1)
+    pk = np.pad(pk, (0, -len(pk) % hop)).reshape(-1, hop).max(1)
+    need = np.minimum(1, ceiling / np.maximum(pk, 1e-9))
+    wide = np.lib.stride_tricks.sliding_window_view(np.pad(need, 20, constant_values=1), 41).min(1)
+    k = np.hanning(43)[1:-1]
+    g = np.convolve(np.pad(wide, 20, "edge"), k / k.sum(), "valid")
+    x = x * np.interp(np.arange(len(x)) / hop, np.arange(len(g)) + 0.5, g)[:, None]
+    return x * min(1, ceiling / np.abs(x).max())
+
+
 def render(notes, pedal, path: Path, wet=0.17, reson=0.06, tail=3.5):
     """notes: (on, off, pitch, velocity) in seconds; pedal: (time, 0..127) steps. Writes a 16-bit WAV."""
     notes = sorted(notes)
@@ -152,7 +170,7 @@ def render(notes, pedal, path: Path, wet=0.17, reson=0.06, tail=3.5):
     out = sosfilt(butter(2, 25, "high", fs=SR, output="sos"), out, axis=0)
     out = out[: int(total * SR)]
     out[-SR:] *= np.linspace(1, 0, SR)[:, None] ** 2
-    out *= 0.89 / np.abs(out).max()
+    out = master(out)
     sf.write(path, out + np.random.default_rng(0).triangular(-1, 0, 1, out.shape) / 32768, SR, subtype="PCM_16")
     return total
 

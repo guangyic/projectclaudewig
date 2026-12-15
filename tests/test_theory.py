@@ -1,7 +1,7 @@
 import copy
 import numpy as np
 from claudewig import theory as T
-from claudewig.compose import PhraseOut, Spec, transpose_phrase
+from claudewig.compose import PhraseOut, Spec, release, transpose_phrase
 from claudewig.corpus import Bar, Chord, Note, Phrase, Score
 from claudewig.export import spell
 from claudewig.planner import PlanChord, Planner
@@ -69,3 +69,12 @@ def test_recapitulation_in_minor():
     assert [n.pitch for n in q.notes[0]] == [60, 63, 71, 68]       # C Eb B Ab
     assert [c.name for c in q.chords[0]] == ["i", "V7"]
     assert [n.pitch for n in p.notes[0]] == [n.pitch for n in before.notes[0]]
+
+
+def test_held_notes_let_go_when_the_harmony_moves():
+    chords = [[Chord(0, 0, 1, 8, "Ger", 8), Chord(48, 0, 1, 7, "M", 7)]]     # Ger6 -> V in C minor
+    bars = [[Note(0, 200, 60, 0), Note(0, 200, 67, 0), Note(48, 30, 62, 0)]]
+    out = release(bars, chords, 96)
+    assert out[0][0].dur == 72        # C is foreign to V: one beat of suspension, then released
+    assert out[0][1].dur == 96        # G belongs to V: held, but not past the phrase
+    assert out[0][2].dur == 30

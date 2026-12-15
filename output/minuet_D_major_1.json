@@ -1,0 +1,101 @@
+{
+ "title": "Minuet in D major",
+ "form": "minuet",
+ "seed": 1,
+ "bpm": 126,
+ "interpretation": 26,
+ "seconds": 92.3,
+ "phrases": [
+  {
+   "name": "A1",
+   "bars": 8,
+   "cadence": "PAC",
+   "harmony": "| I | [V:] II65 | V | I6 | IV | V | I",
+   "critic": {
+    "score": 0.91,
+    "rhythm variety": 0.07,
+    "chord thickness LH": 0.022,
+    "cadence": 1.0,
+    "logprob": -0.392
+   }
+  },
+  {
+   "name": "B1",
+   "bars": 8,
+   "cadence": "HC",
+   "harmony": "| I | [IV:] viio7 | I | V V7 | I | V7 I6 | V7 I | V",
+   "critic": {
+    "score": 0.93,
+    "rhythm variety": 0.047,
+    "chord thickness LH": 0.025,
+    "cadence": 1.0,
+    "logprob": -0.498
+   }
+  },
+  {
+   "name": "A2",
+   "bars": 8,
+   "cadence": "PAC",
+   "harmony": "| I | ii2 | V65 | I | viio | I | V V7 | I",
+   "critic": {
+    "score": 0.9,
+    "rhythm variety": 0.091,
+    "LH literal repeats": 0.006,
+    "cadence": 1.0,
+    "logprob": -0.434
+   }
+  },
+  {
+   "name": "T1",
+   "bars": 8,
+   "cadence": "HC",
+   "harmony": "| I | V43 | I | V65 | I | V43 | I6 I | V",
+   "critic": {
+    "score": 0.93,
+    "melody repeats note": 0.066,
+    "cadence": 1.0,
+    "logprob": -0.391
+   }
+  },
+  {
+   "name": "T2",
+   "bars": 8,
+   "cadence": "PAC",
+   "harmony": "| I | V43 | I | V6 V65 | I I6 | IV #ivo | V | I",
+   "critic": {
+    "score": 0.74,
+    "too erratic": 0.058,
+    "rhythm variety": 0.203,
+    "cadence": 1.0,
+    "logprob": -0.514
+   }
+  },
+  {
+   "name": "A3",
+   "bars": 8,
+   "cadence": "PAC",
+   "harmony": "I |  | II65 | V | I6 | IV | V | I",
+   "critic": {
+    "restates": "A1"
+   }
+  },
+  {
+   "name": "B2",
+   "bars": 8,
+   "cadence": "HC",
+   "harmony": "I | viio7 | I | V V7 | I | V7 I6 | V7 I | V",
+   "critic": {
+    "restates": "B1"
+   }
+  },
+  {
+   "name": "A4",
+   "bars": 8,
+   "cadence": "PAC",
+   "harmony": "I | ii2 | V65 | I | viio | I | V V7 | I",
+   "critic": {
+    "restates": "A2"
+   }
+  }
+ ]
+}
