@@ -63,7 +63,7 @@ The weak link is that random chord per bar. Real music doesn't choose its chords
 the next one. Ludwig's notes were sensible enough locally, but the harmony underneath them wandered, so nothing ever
 felt like it was going anywhere.
 
-Here's what it sounded like, played on the same piano as the new pieces: [Ludwig 2017](https://REPLACE-WITH-SITE/audio/ludwig2017.m4a)
+Here's what it sounded like, played on the same piano as the new pieces: [Ludwig 2017](https://projectclaudewig.vercel.app/audio/ludwig2017.m4a)
 
 ---
 
@@ -145,25 +145,32 @@ a Yamaha C5 sampled at 16 different loudnesses, with dampers, resonance and a co
 
 ## __Results__
 
-[REPLACE: final numbers from results/evaluation.json after the period models are evaluated]
+I compared six Claudewig movements (two from each period) with six real Beethoven movements the models never saw, cut into 4-bar windows.
 
 | | In range of real Beethoven | Strong-beat notes that fit the harmony | Longest melody shared with training music |
 |---|---|---|---|
 | Real Beethoven (held out of training) | 90% | 91% | 25 notes |
-| Claudewig | 97% | 96% | 16 notes |
-| Claudewig without theory or critic | 80% | 90% | 11 notes |
-| Ludwig 2017 | 69% | n/a | 7 notes |
+| Claudewig | 98% | 95% | 15 notes |
+| Claudewig without theory or critic | 84% | 91% | 16 notes |
+| Ludwig 2017 | 71% | n/a | 7 notes |
 
 A few honest caveats:
 
 * The critic selects on similar measurements, so scoring above real Beethoven doesn't mean it beats Beethoven.
   It means Claudewig is more regular than he was. Beethoven broke his own habits on purpose.
-* The plagiarism check looks for exact copies. A 16-note match is typically a scale or an arpeggio. Real Beethoven
+* The plagiarism check looks for exact copies. A 15-note match is typically a scale or an arpeggio. Real Beethoven
   shares up to 25 notes with other composers the same way.
 * Nobody has done a blind listening test yet, and that is the only test that would actually answer my 2017 question.
 
-You can try it yourself at [REPLACE-WITH-SITE]: pick a period, a movement and any of the 24 keys, and it composes a new
-piece in a minute or two.
+You can try it yourself at [projectclaudewig.vercel.app](https://projectclaudewig.vercel.app): pick a period, a movement
+and any of the 24 keys. Compose opens the movement Claudewig wrote ahead of time for that choice, and you can also ask it
+to write a brand-new one live. That takes five to fifteen minutes, because the free server is slow and it writes one
+phrase at a time.
+
+Does the period choice really change the music? I checked by asking the note model how well it predicts six Beethoven
+movements it never saw, under each period's label. The right period fitted best for four of the six, where guessing would
+get two. The difference is small, except for late Beethoven: Op. 109 stood out clearly. Most of what makes early, middle
+and late sound different here comes from the critic and the movement plans, not the note model itself.
 
 [CHECK: your own reaction after listening. Does the late-period music feel late? Which piece is your favourite?]
 

@@ -78,21 +78,21 @@ critic and the movement plans, not the note model.
 
 ## Does it work?
 
-From `python -m claudewig.evaluate`. Music is cut into 4-bar windows; *in range* is the share of 12 surface measurements
+From `python -m claudewig.evaluate`: six movements per row, spread over the three periods. Music is cut into 4-bar windows; *in range* is the share of 12 surface measurements
 (steps, leaps, repetition, spacing, rhythm...) falling within the 5th-95th percentile of real Beethoven phrases.
 
 | | In range | Notes on strong beats that fit the harmony | Bass follows the harmony | Longest melody shared with training music |
 |---|---|---|---|---|
 | Real Beethoven, held out of training | 90% | 91% | 77% | 25 notes |
-| **Claudewig** | **97%** | **96%** | **97%** | **16 notes** |
-| Same model without theory steering or critic | 80% | 90% | 73% | 11 notes |
-| Ludwig 2017 | 69% | n/a | n/a | 7 notes |
+| **Claudewig** | **98%** | **95%** | **98%** | **15 notes** |
+| Same model without theory steering or critic | 84% | 91% | 88% | 16 notes |
+| Ludwig 2017 | 71% | n/a | n/a | 7 notes |
 
 Read these with care:
 
-* The critic selects on these same measurements, so 97% shows that it does its job, not that the music is better than
+* The critic selects on these same measurements, so 98% shows that it does its job, not that the music is better than
   Beethoven's. Scoring *above* the real thing means Claudewig is more regular than he was. He broke his own habits on purpose.
-* Sharing a 16-note run is normal. Beethoven's own held-out movements share up to 25 notes (scales, arpeggios) with other
+* Sharing a 15-note run is normal. Beethoven's own held-out movements share up to 25 notes (scales, arpeggios) with other
   composers. This check finds exact matches only, not close paraphrase.
 * Ludwig 2017 is one 24-bar sample, seeded from a corpus file that only partly matches its saved weights.
 * Nobody has run a blind listening test. That is the one that would really answer the 2017 question.
@@ -147,7 +147,7 @@ Then compose:
 
 Lower-case keys are minor (`c`, `f#`), upper-case major (`Ab`). Movements: 1 sonata-form allegro, 2 slow movement,
 3 minuet or scherzo. Useful options: `--form`, `--bpm`, `--energy 0.7..1.4`, `--drafts`, `--meter`.
-`scripts/audition.py` writes several versions of each showcase piece and keeps the best.
+`scripts/library.py` pre-composes every period, movement and key for the website; `scripts/showcase.py` picks the best of them and records them.
 
 ## Known limits
 
