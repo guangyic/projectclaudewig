@@ -1,8 +1,14 @@
 # Sonata in C minor, after the Appassionata
 
-*Private draft. Composed by Claudewig's own models on a Mac; no outside AI service was used.*
+*Composed by Claudewig's own models on a Mac; no outside AI service was used. Part of [Project Claudewig](../).*
 
-About **25:12** in three movements. Recording: `output/grand_sonata/sonata.m4a`; each movement also has its own `.m4a`, `.mid`, `.musicxml` (score) and `.png` (piano roll, 16 bars a row) in `output/grand_sonata/`.
+About **25:12** in three movements, played on the Salamander Grand Piano. Movement II runs straight into III without a break.
+
+**I. Allegro assai**<br><audio controls preload="none" src="audio/1_allegro.m4a"></audio><br>
+**II. Andante con moto**<br><audio controls preload="none" src="audio/2_andante.m4a"></audio><br>
+**III. Allegro ma non troppo – Presto**<br><audio controls preload="none" src="audio/3_finale.m4a"></audio><br>
+
+The whole sonata as one file, and each movement's MIDI, MusicXML score and piano roll, are in [output/grand_sonata](https://github.com/guangyic/projectclaudewig/tree/main/output/grand_sonata).
 
 ## The plan
 

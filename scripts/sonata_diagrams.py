@@ -210,9 +210,13 @@ def harmony(S):
 
 def guide(S):
     L = [f"# {S['title']}, after the Appassionata", "",
-         "*Private draft. Composed by Claudewig's own models on a Mac; no outside AI service was used.*", "",
-         f"About **{mmss(S['seconds'])}** in three movements. Recording: `output/grand_sonata/sonata.m4a`; each movement also "
-         "has its own `.m4a`, `.mid`, `.musicxml` (score) and `.png` (piano roll, 16 bars a row) in `output/grand_sonata/`.", "",
+         "*Composed by Claudewig's own models on a Mac; no outside AI service was used. Part of [Project Claudewig](../).*", "",
+         f"About **{mmss(S['seconds'])}** in three movements, played on the Salamander Grand Piano. Movement II runs "
+         "straight into III without a break.", "",
+         *[f"**{m['title']}**<br><audio controls preload=\"none\" src=\"audio/{f}.m4a\"></audio><br>" for m, f in
+           zip(S['movements'], ["1_allegro", "2_andante", "3_finale"])], "",
+         "The whole sonata as one file, and each movement's MIDI, MusicXML score and piano roll, are in "
+         "[output/grand_sonata](https://github.com/guangyic/projectclaudewig/tree/main/output/grand_sonata).", "",
          "## The plan", "",
          "Beethoven's Op. 57 is in F minor. This keeps its architecture and moves it to "
          f"{S['movements'][0]['key']}: every landmark below is the Appassionata's, transposed. "

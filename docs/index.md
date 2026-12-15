@@ -1,8 +1,3 @@
-<!--
-DRAFT FOR GUANGYI. Not published anywhere yet. Written in your voice from your 2017 write-up;
-please change anything that doesn't sound like you. Lines marked [CHECK] are things only you can say.
--->
-
 # Project Claudewig: Music Generation, Nine Years Later
 
 ---
@@ -20,7 +15,7 @@ again today.
 
 This time I didn't build it alone. I worked with Claude, Anthropic's AI model, which wrote the code and ran the training
 on my laptop while I set the direction. Hence the name: **Claude** + Lud**wig**. Sticking with the naming joke felt
-right. [CHECK: add your own line about what working this way was like]
+right.
 
 The question is the same one I asked in 2017:
 1. Can a machine learn to compose like the musical giants of the past?
@@ -163,16 +158,22 @@ A few honest caveats:
 * Nobody has done a blind listening test yet, and that is the only test that would actually answer my 2017 question.
 
 You can try it yourself at [projectclaudewig.vercel.app](https://projectclaudewig.vercel.app): pick a period, a movement
-and any of the 24 keys. Compose opens the movement Claudewig wrote ahead of time for that choice, and you can also ask it
-to write a brand-new one live. That takes five to fifteen minutes, because the free server is slow and it writes one
-phrase at a time.
+and any of the 24 keys. Compose opens the movement Claudewig wrote ahead of time for that choice: 216 in all, each phrase
+chosen from eight drafts by the critic.
 
 Does the period choice really change the music? I checked by asking the note model how well it predicts six Beethoven
 movements it never saw, under each period's label. The right period fitted best for four of the six, where guessing would
 get two. The difference is small, except for late Beethoven: Op. 109 stood out clearly. Most of what makes early, middle
 and late sound different here comes from the critic and the movement plans, not the note model itself.
 
-[CHECK: your own reaction after listening. Does the late-period music feel late? Which piece is your favourite?]
+
+---
+
+## __A whole sonata__
+
+The library pieces are single movements of up to five minutes. To test the long form, I gave Claudewig the architecture of
+Beethoven's *Appassionata*, moved to C minor, and let it write the notes: three movements, about 25 minutes.
+[Listen and read the guide, with diagrams of the form, keys and themes](grand_sonata/).
 
 ---
 
@@ -193,6 +194,5 @@ In 2017 I wrote that this was "an elementary implementation of deep learning wit
 production." The biggest difference now isn't the size of the network. It's that the music theory I couldn't encode by
 hand is now *in the data*, measured from real scores, and the generator is built around it.
 
-[CHECK: closing thought in your words, e.g. what this says about the 2017 question "is music inherently human?"]
 
 Happy music generation!

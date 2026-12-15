@@ -5,6 +5,9 @@ learned from real pianists, and records them on a sampled concert grand.
 
 **Try it: [projectclaudewig.vercel.app](https://projectclaudewig.vercel.app)**. Choose a period, a movement and a key.
 
+Read the write-up: [guangyic.github.io/projectclaudewig](https://guangyic.github.io/projectclaudewig/). Hear a whole
+25-minute sonata in C minor, after the *Appassionata*: [the sonata and its diagrams](https://guangyic.github.io/projectclaudewig/grand_sonata/).
+
 It is the 2026 rebuild of [Project Ludwig](https://github.com/guangyic/projectludwig), my 2017 General Assembly Data
 Science capstone, which asked: *can a machine learn to compose like the musical giants of the past?*
 
