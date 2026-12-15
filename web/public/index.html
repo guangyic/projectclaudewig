@@ -36,6 +36,29 @@
   <section class="composer card" aria-labelledby="choose">
     <h2 id="choose" class="visually-hidden">Choose what to compose</h2>
 
+    <div class="tabs" role="tablist" aria-label="How to choose">
+      <button type="button" role="tab" id="tab-simple" aria-controls="panel-simple" aria-selected="true">Simple</button>
+      <button type="button" role="tab" id="tab-detailed" aria-controls="panel-detailed" aria-selected="false" tabindex="-1">Detailed</button>
+    </div>
+
+    <div id="panel-simple" role="tabpanel" aria-labelledby="tab-simple">
+      <fieldset>
+        <legend>What are you in the mood for?</legend>
+        <div class="options two moods" id="pace">
+          <label><input type="radio" name="pace" value="fast" checked>
+            <span><b>Fast</b><small>A lively first movement or a scherzo</small></span></label>
+          <label><input type="radio" name="pace" value="slow">
+            <span><b>Slow</b><small>A song-like slow movement</small></span></label>
+        </div>
+      </fieldset>
+      <div class="go">
+        <button id="surprise" class="primary">Compose</button>
+        <p class="summary">Claudewig picks the period and the key.</p>
+      </div>
+    </div>
+
+    <div id="panel-detailed" role="tabpanel" aria-labelledby="tab-detailed" hidden>
+
     <fieldset>
       <legend>Period</legend>
       <div class="options three" id="period">
@@ -74,6 +97,7 @@
     <div class="go">
       <button id="compose" class="primary">Compose</button>
       <p id="summary" class="summary"></p>
+    </div>
     </div>
     <p class="fine">Each of the 216 movements was composed in advance, so it opens instantly.</p>
   </section>

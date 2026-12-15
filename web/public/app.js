@@ -45,20 +45,40 @@ async function api(body, tries = 3) {
   throw new Error("The composer did not answer.");
 }
 
-function busy(on) { $("compose").disabled = on; }
+function busy(on) { $("compose").disabled = on; $("surprise").disabled = on; }
 
 // A movement written ahead of time, at full quality, for every period, movement and key.
-async function openPiece() {
+const pick = (xs) => xs[Math.floor(Math.random() * xs.length)];
+
+// Simple view: fast or slow; the period, key and mode are left to chance.
+function surprise() {
+  const period = pick(["early", "middle", "late"]);
+  const lively = [1, 3].filter(m => !presets[period] || presets[period][m].bpm >= 120);   // the late first movement is a Moderato
+  const movement = val("pace") === "slow" ? 2 : pick(lively);
+  return openPiece(period, movement, Math.floor(Math.random() * 12), pick(["major", "minor"]), true);
+}
+
+function selectTab(which) {
+  for (const name of ["simple", "detailed"]) {
+    const on = name === which;
+    $(`tab-${name}`).setAttribute("aria-selected", on ? "true" : "false");
+    $(`tab-${name}`).tabIndex = on ? 0 : -1;
+    $(`panel-${name}`).hidden = !on;
+  }
+}
+
+async function openPiece(period = val("period"), movement = Number(val("movement")), key = tonic, mode = val("mode"), random = false) {
   piano.stop();
-  const period = val("period"), movement = Number(val("movement"));
   busy(true);
   try {
-    const r = await fetch(`library/${period}-${movement}-${tonic}-${val("mode")}.json`);
+    const r = await fetch(`library/${period}-${movement}-${key}-${mode}.json`);
     if (!r.ok) throw new Error("missing");
     piece = await r.json();
     $("work").hidden = false; $("progress").hidden = false; $("phrase-log").innerHTML = "";
     $("bar-fill").style.width = "100%";
-    $("work-sub").textContent = `${period[0].toUpperCase() + period.slice(1)} period · movement ${movement}`;
+    const tempo = (presets[period] && presets[period][movement]) ? presets[period][movement].tempo + " · " : "";
+    $("work-sub").textContent = `${random ? "Chosen for you: " : ""}${period[0].toUpperCase() + period.slice(1)} period · ` +
+      `movement ${movement} · ${tempo}${TONICS[key]} ${mode}`;
     $("progress-text").textContent = "Composed ahead of time by Claudewig, with eight drafts of each phrase.";
     show(piece);
     $("work").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -215,7 +235,15 @@ async function showcase() {
   buildTonics();
   presets = await (await fetch("presets.json")).json();
   document.querySelectorAll("input[type=radio]").forEach(r => r.addEventListener("change", update));
-  $("compose").onclick = openPiece;
+  $("compose").onclick = () => openPiece();
+  $("surprise").onclick = surprise;
+  $("tab-simple").onclick = () => selectTab("simple");
+  $("tab-detailed").onclick = () => selectTab("detailed");
+  document.querySelector(".tabs").addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    const next = $("tab-simple").getAttribute("aria-selected") === "true" ? "detailed" : "simple";
+    selectTab(next); $(`tab-${next}`).focus();
+  });
   $("play").onclick = togglePlay;
   update();
   showcase();
