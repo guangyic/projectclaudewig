@@ -8,15 +8,33 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="masthead">
-  <p class="eyebrow">Project Claudewig · 2026</p>
-  <h1>New music in the style of Beethoven's piano sonatas</h1>
+<header class="hero">
+  <div class="hero-roll" aria-hidden="true"></div>
+  <div class="masthead">
+  <div class="topbar"><p class="eyebrow">Project Claudewig · 2026</p>
+    <nav class="toplinks"><a href="https://guangyic.github.io/projectclaudewig/">Write-up</a>
+      <a href="https://github.com/guangyic/projectclaudewig">Code</a>
+      <a href="https://guangyic.github.io/">Guang Yi on GitHub</a></nav></div>
+  <h1>New music in the style of <em>Beethoven's</em> piano sonatas</h1>
   <p class="lede">Choose a period, a movement and a key. A model trained on all 32 sonatas plans the harmony, writes the notes
     phrase by phrase and judges its own drafts against Beethoven's habits. A second model, trained on recordings
     by real pianists, decides how to play it.</p>
+  <nav class="hero-nav">
+    <a href="#compose-card" class="primary">Compose a movement</a>
+    <a href="#sonata" class="ghost light">Hear the 25-minute sonata</a>
+  </nav>
+  <dl class="stats">
+    <div><dt>32</dt><dd>sonatas learned</dd></div>
+    <div><dt>216</dt><dd>movements written</dd></div>
+    <div><dt>24</dt><dd>keys</dd></div>
+    <div><dt>3</dt><dd>periods of style</dd></div>
+  </dl>
+  </div>
 </header>
 
 <main>
+  <div class="section-head" id="compose-card"><span class="numeral">I</span><div><h2>Compose</h2>
+    <p>Pick a period, a movement and a key, and hear what Claudewig wrote for it.</p></div></div>
   <section class="composer card" aria-labelledby="choose">
     <h2 id="choose" class="visually-hidden">Choose what to compose</h2>
 
@@ -89,8 +107,33 @@
     </details>
   </section>
 
+  <div class="section-head" id="sonata"><span class="numeral">II</span><div><h2>A whole sonata</h2>
+    <p>Twenty-five minutes, three movements, after the <i>Appassionata</i>.</p></div></div>
+  <section class="card sonata">
+    <p class="eyebrow gold">Featured recording</p>
+    <h3 class="sonata-title">Sonata in C minor</h3>
+    <p class="sonata-sub">after Beethoven's Op. 57 · composed by Claudewig · Salamander Grand Piano</p>
+    <p>The library's movements last up to five minutes. To try the long form, Claudewig was given the plan of Beethoven's
+      <i>Appassionata</i>, moved to C minor, and wrote every note: three movements, about 25 minutes. The second runs
+      straight into the third.</p>
+    <div class="movements">
+      <figure><figcaption>I. Allegro assai <span class="fine">9:43</span></figcaption>
+        <audio controls preload="none" src="audio/sonata/1_allegro.m4a"></audio></figure>
+      <figure><figcaption>II. Andante con moto <span class="fine">7:59</span></figcaption>
+        <audio controls preload="none" src="audio/sonata/2_andante.m4a"></audio></figure>
+      <figure><figcaption>III. Allegro ma non troppo – Presto <span class="fine">7:14</span></figcaption>
+        <audio controls preload="none" src="audio/sonata/3_finale.m4a"></audio></figure>
+    </div>
+    <a href="https://guangyic.github.io/projectclaudewig/grand_sonata/"><img class="form-map" src="audio/sonata/form.png"
+      alt="Every phrase of the three movements as blocks coloured by key, showing the sonata's form" loading="lazy"></a>
+    <p class="fine">Above: every phrase, coloured by key; striped blocks restate earlier music.
+      <a href="https://guangyic.github.io/projectclaudewig/grand_sonata/">The listening guide</a> has the plan, all the
+      diagrams and every phrase's harmony.</p>
+  </section>
+
+  <div class="section-head"><span class="numeral">III</span><div><h2>How it works</h2>
+    <p>Five models in a row, each trained on Beethoven or on pianists playing him.</p></div></div>
   <section class="card how">
-    <h2>How it works</h2>
     <ol class="steps">
       <li><b>Form.</b> A movement is laid out as phrases with keys and cadences: exposition, development and
         recapitulation for a first movement, a song form for the slow movement, minuet or scherzo and trio for the third.</li>
@@ -103,12 +146,14 @@
       <li><b>Performance.</b> A recurrent network trained on 655 recorded performances adds rubato, dynamics, voicing and
         pedalling, and a sampled Yamaha grand plays it.</li>
     </ol>
-    <p>It began in 2017 as <a href="https://guangyic.github.io/projectludwig/">Project Ludwig</a>, a data science capstone.
+    <div class="origin"><p>It began in 2017 as <a href="https://guangyic.github.io/projectludwig/">Project Ludwig</a>, a data science capstone.
       Here is what that network made, played on the same piano:</p>
     <figure class="compare">
       <figcaption>Ludwig, 2017</figcaption>
       <audio controls preload="none" src="audio/ludwig2017.m4a"></audio>
-    </figure>
+    </figure></div>
+    <p class="fine">More: <a href="https://guangyic.github.io/projectclaudewig/">the write-up</a> ·
+      <a href="https://github.com/guangyic/projectclaudewig">the code</a></p>
   </section>
 
   <section class="card listen">
@@ -119,6 +164,12 @@
 </main>
 
 <footer>
+  <p class="signoff">Claude + Ludwig = Claudewig</p>
+  <p class="footlinks">By <a href="https://guangyic.github.io/">Guang Yi Chua</a> ·
+    <a href="https://github.com/guangyic">GitHub</a> ·
+    <a href="https://github.com/guangyic/projectclaudewig">Source code</a> ·
+    <a href="https://guangyic.github.io/projectclaudewig/">The write-up</a> ·
+    <a href="https://guangyic.github.io/projectludwig/">Project Ludwig (2017)</a></p>
   <p>Learned from the <a href="https://github.com/DCMLab/distant_listening_corpus">DCML annotated corpora</a> (CC BY-NC-SA 4.0),
     the <a href="https://github.com/fosfrancesco/asap-dataset">ASAP performances</a> (CC BY-NC-SA 4.0) and
     <a href="https://github.com/craigsapp/beethoven-piano-sonatas">Craig Sapp's edition</a> of the sonatas. Piano:

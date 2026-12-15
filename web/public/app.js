@@ -205,6 +205,7 @@ async function togglePlay() {
 async function showcase() {
   try {
     const list = await (await fetch("showcase.json")).json();
+    if (!list.length) { document.querySelector(".listen").hidden = true; return; }
     $("showcase").innerHTML = list.map(p => `<div class="piece"><h3>${escapeHtml(p.title)}</h3><p>${escapeHtml(p.note)}</p>` +
       `<audio controls preload="none" src="${p.audio}"></audio></div>`).join("");
   } catch (e) { /* the section stays empty */ }

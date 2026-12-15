@@ -25,6 +25,68 @@ But nine years on I can ask it more precisely:
 
 ---
 
+## __2017 vs 2026: nine years in one table__
+
+Before getting into the music, here's how much the ground has moved under a project like this.
+
+| | Ludwig (2017) | Claudewig (2026) |
+|---|---|---|
+| **Language** | Python 2.7.14 | Python 3.13 (Python 2 reached end of life in January 2020) |
+| **Deep learning library** | Keras 2.0.8 on TensorFlow 1.3.0 | PyTorch 2, plus a NumPy-only copy of each model for running them on a server |
+| **Network** | 3-layer LSTM, 128 units a layer, a few hundred thousand parameters | Transformers: a 14-million-parameter note model (8 layers, 6 attention heads), a harmony planner, a performance model and a chord labeller |
+| **Memory** | 100 tokens of context | 1,024 musical events, with every one visible at once |
+| **Music library** | music21 4.1.0 | music21 9, mido, soundfile |
+| **Training data** | A handful of Beethoven MIDI files per run, no labels | All 32 sonatas, plus 740 scores with every chord, phrase and cadence labelled by music theorists, plus 655 recorded performances lined up note by note |
+| **Hardware** | My laptop's CPU, 4 to 60 seconds an epoch, 700 epochs | The GPU built into an Apple M4 Pro: about an hour to train everything |
+| **Music theory** | Random chord per bar | Learned from analysed scores: planned harmony, cadences, modulations, form |
+| **Quality control** | Remove repeated notes | 8 to 12 drafts a phrase, judged by a critic against habits measured in real Beethoven |
+| **Playback** | MuseScore 2.1 / PyGame MIDI, every note the same volume and dead on the beat | A model of real pianists' timing, dynamics and pedalling, recorded on a sampled Yamaha grand |
+| **Longest piece** | 24 bars | A three-movement, 25-minute sonata |
+| **Sharing** | SoundCloud | A website anyone can use, and this page |
+| **Who wrote the code** | Me, with Stack Overflow and the Keras docs | Claude, with me setting the direction |
+
+### _What changed, and why it matters_
+
+**The transformer.** "Attention Is All You Need", the paper that introduced the transformer, came out in June 2017,
+while I was in the middle of the immersive. Ludwig never had a chance to use it. An LSTM reads music one step at a time and
+has to squeeze everything it remembers into a small state that it passes forward, so by bar 8 it has mostly forgotten bar 1.
+A transformer looks at its whole window at once and learns *which* earlier notes matter for the next one. For music that
+matters a lot: a theme that comes back fifty bars later is the whole point of sonata form. Google's Music Transformer (2018)
+and OpenAI's MuseNet (2019) showed this soon after, and today the same architecture runs ChatGPT and Claude.
+
+**Large language models.** This is the biggest change, and the strangest to write about. Ludwig was built by me reading
+documentation and debugging Keras errors at 2am. Claudewig was built by an LLM: Claude wrote the code, trained the
+models, ran the evaluations, made the charts and wrote the first draft of this page, while I decided what to build and judged
+the results. A rebuild far bigger than my whole 2017 capstone took a matter of days. It's worth being clear about what the LLM is *not*
+doing, though. No language model composes the music. Every note comes from small models trained only on Beethoven, which run
+on a laptop without any AI service. Claude was the engineer, not the composer.
+
+**The libraries grew up.** In 2017 TensorFlow 1 meant building a static graph and running it in a session, and Keras
+was the friendly layer that hid this. Since then TensorFlow 2 (2019) made Keras its official interface, Keras 3 (2023)
+learned to run on several backends, and most research moved to PyTorch, which runs like normal Python. Python 2 is gone,
+so none of my 2017 code runs as it was. (To play Ludwig on this page I rebuilt its network and loaded the 2017 weights by
+hand.) music21, still maintained at MIT, went from version 4 to 9.
+
+**Hardware.** In 2017 the advice was "if you have access to a cloud GPU or your own CUDA-enabled GPU, this will speed up
+training significantly." I didn't, so I waited. Apple's own chips (2020) and PyTorch's support for them (2022) mean a
+laptop now has a usable GPU. The note model is thirty times the size of Ludwig and trained in 45 minutes.
+
+**Data.** This is the change I didn't see coming. In 2017 the best I could do was raw MIDI files, where a chord is just
+some notes that happen to sound together. Since then, musicologists have published scores labelled by hand (the
+[DCML corpora](https://github.com/DCMLab/distant_listening_corpus) from EPFL), and the
+[ASAP dataset](https://github.com/fosfrancesco/asap-dataset) (2020) lined up hundreds of real performances with their
+scores. The music theory I failed to code by hand in 2017 is now sitting in a spreadsheet, waiting to be learned from.
+
+**Sound.** Ludwig's outputs went to SoundCloud as flat MIDI. Free, high-quality sample libraries like the
+[Salamander Grand Piano](https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html) (a Yamaha C5 recorded at 16
+loudness levels) and a performance model make the same notes sound like someone is actually playing them. You can see the
+difference in the spectrograms below.
+
+**What didn't change.** The question, the data science workflow (get data, clean it, explore it, model it, evaluate it,
+explain it) and the fact that the only test that really counts is whether people want to listen.
+
+---
+
 ## __Where Ludwig left off__
 
 My 2017 write-up ended with a list of things I wanted to fix. Here they are, with what happened to each.
@@ -91,6 +153,15 @@ Before generating anything, I wanted to know what Beethoven actually does. A few
 This is exactly the tonic, predominant, dominant, tonic logic I couldn't write rules for in 2017. Now it is learned
 from data. The full analysis, with charts, is in [THEORY.md](THEORY.md).
 
+![Which chord follows which](img/transitions.png)
+
+*Where Beethoven's chords go next. Each row is a chord, each column the chord that follows it, and each number the percentage of the time it happens. V7 goes home to I 57% of the time.*
+
+![Phrase lengths and how pianists end a phrase](img/phrases.png)
+
+*Phrases come in fours and eights (left), and real pianists slow down (middle) and get softer (right) as they reach a cadence.
+The performance model learned both.*
+
 ### _Step 3: Planning the harmony first_
 
 Remember "Dogs chase cats"? A network without memory gives you "Dogs dogs dogs chase cats chase". Ludwig had memory, but
@@ -117,6 +188,15 @@ draft with real phrases from the same period: how often the melody steps or leap
 chords are, how far apart the hands are. The critic penalises a draft that is too predictable as much as one that is too
 chaotic, which matters more than I expected: left to itself, a generator picks the safest, dullest option.
 
+Here is one phrase going through all three steps: the planned chords, the draft the critic kept, the draft it ranked
+last, and the score of each of the eight drafts.
+
+![One phrase through the planner, note model and critic](img/breakdown.png)
+
+The last-placed draft is the interesting one. Almost every note fits the chords, but it holds and repeats them, so it
+reads as harmony homework rather than music. The critic marks it down for that, just as it marks down drafts that
+wander off the harmony.
+
 ### _Step 6: Form_
 
 Ludwig wrote 24 bars with no beginning, middle or end. Claudewig writes whole movements: a first movement in sonata form
@@ -135,6 +215,12 @@ lined up note by note with the score. It learned things like:
 
 Then the performance is recorded on the [Salamander Grand Piano](https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html),
 a Yamaha C5 sampled at 16 different loudnesses, with dampers, resonance and a concert-hall reverb.
+
+![Spectrograms of Ludwig and Claudewig](img/spectrograms.png)
+
+*Thirty seconds of each, on the same piano. Ludwig (top) comes in bursts of the same density, with every bar sounding
+alike. Claudewig's sonata opening (middle) starts sparse and quiet, then builds, and its lines move steadily up and down.
+The slow movement's third variation (bottom) has a melody that rises over steady accompaniment.*
 
 ---
 
@@ -174,6 +260,14 @@ and late sound different here comes from the critic and the movement plans, not 
 The library pieces are single movements of up to five minutes. To test the long form, I gave Claudewig the architecture of
 Beethoven's *Appassionata*, moved to C minor, and let it write the notes: three movements, about 25 minutes.
 [Listen and read the guide, with diagrams of the form, keys and themes](grand_sonata/).
+
+[![The sonata's form, phrase by phrase](grand_sonata/form.png)](grand_sonata/)
+
+*Every phrase of the three movements, coloured by key. Striped blocks repeat or restate earlier material.*
+
+![How loud and how busy the sonata is](grand_sonata/energy.png)
+
+*How loud (red) and how busy (blue) the performance is, second by second, through all three movements.*
 
 ---
 
